@@ -21,6 +21,7 @@ import {
   Lock,
   LogIn,
   RotateCcw,
+  SkipForward,
   Sparkles,
   SquareStack,
   Trophy,
@@ -40,7 +41,7 @@ import {
   Quiz,
   QuizAttempt,
 } from "@/lib/types";
-import { getInitials } from "./Navbar";
+import { UserAvatar } from "./UserAvatar";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 
@@ -271,7 +272,7 @@ function QuizAttemptSession({
   const startFreshQuiz = async () => {
     if (!currentUser) {
       openAuthModal(
-        "Sign in or use the demo account to start this quiz and record your score."
+        "Sign in or create an account to start this quiz and record your score."
       );
       return;
     }
@@ -309,6 +310,20 @@ function QuizAttemptSession({
       ...prev,
       [questionId]: optionId,
     }));
+  };
+
+  const handleSkipQuestion = (questionId: string) => {
+    setSelectedByQuestion((prev) => {
+      if (!(questionId in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[questionId];
+      return copy;
+    });
+    if (currentIndex < quiz.questions.length - 1) {
+      setCurrentIndex((i) => i + 1);
+    } else {
+      setConfirmSubmitOpen(true);
+    }
   };
 
   const toggleFlag = (idx: number) => {
@@ -407,7 +422,7 @@ function QuizAttemptSession({
                 </button>
               </div>
 
-              <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+              <h1 className="font-display mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                 {quiz.title}
               </h1>
               <p className="mt-2.5 text-base leading-relaxed text-slate-600">
@@ -416,11 +431,13 @@ function QuizAttemptSession({
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4">
                 <div className="flex items-center gap-3">
-                  <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white ${quiz.creator.avatarColor}`}
-                  >
-                    {getInitials(quiz.creator.name)}
-                  </span>
+                  <UserAvatar
+                    name={quiz.creator.name}
+                    avatarColor={quiz.creator.avatarColor}
+                    avatarUrl={quiz.creator.avatarUrl}
+                    sizeClass="h-10 w-10"
+                    textClass="text-sm"
+                  />
                   <div>
                     <p className="text-sm font-bold text-slate-900">
                       Created by {quiz.creator.name}
@@ -521,7 +538,7 @@ function QuizAttemptSession({
                       type="button"
                       onClick={() =>
                         openAuthModal(
-                          "Sign in (or use the demo account) to start this quiz."
+                          "Sign in or create an account to start this quiz."
                         )
                       }
                       className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-6 py-3 text-sm font-semibold text-white shadow-[0_12px_26px_-8px_rgba(43,89,255,0.55)] transition-all hover:bg-[#2147D6] cursor-pointer"
@@ -613,7 +630,7 @@ function QuizAttemptSession({
       <div className="mx-auto max-w-3xl px-4 py-7 sm:px-6">
         {/* Top calm status bar */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-full border border-slate-200 bg-white/85 p-1">
+          <div className="inline-flex rounded-full p-1 qc-glass-pill">
             <button
               type="button"
               onClick={() => setViewMode("single")}
@@ -794,7 +811,7 @@ function QuizAttemptSession({
                   })}
                 </div>
 
-                <div className="mt-7 flex items-center justify-between gap-3 border-t border-slate-100 pt-5">
+                <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
                   <button
                     type="button"
                     disabled={currentIndex === 0}
@@ -805,33 +822,40 @@ function QuizAttemptSession({
                     <span>Previous</span>
                   </button>
 
-                  <span className="hidden text-xs text-slate-400 sm:inline">
-                    Press A–D or 1–4 to pick quickly
-                  </span>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSkipQuestion(activeQuestion.id)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition-all hover:border-amber-300 hover:text-amber-700 cursor-pointer"
+                    >
+                      <SkipForward className="h-3.5 w-3.5" />
+                      <span>Skip</span>
+                    </button>
 
-                  {currentIndex < quiz.questions.length - 1 ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCurrentIndex((i) =>
-                          Math.min(quiz.questions.length - 1, i + 1)
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition-all hover:bg-[#2B59FF] cursor-pointer"
-                    >
-                      <span>Next</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmSubmitOpen(true)}
-                      className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-8px_rgba(43,89,255,0.55)] transition-all hover:bg-[#2147D6] cursor-pointer"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>Submit &amp; See Results</span>
-                    </button>
-                  )}
+                    {currentIndex < quiz.questions.length - 1 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCurrentIndex((i) =>
+                            Math.min(quiz.questions.length - 1, i + 1)
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition-all hover:bg-[#2B59FF] cursor-pointer"
+                      >
+                        <span>Next</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmSubmitOpen(true)}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-8px_rgba(43,89,255,0.55)] transition-all hover:bg-[#2147D6] cursor-pointer"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Submit &amp; See Results</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

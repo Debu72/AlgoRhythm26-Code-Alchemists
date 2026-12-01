@@ -22,9 +22,8 @@ import {
 import { AVATAR_COLORS } from "@/lib/subjects";
 import { Quiz, QuizAttempt, UserProfile } from "@/lib/types";
 
-export const DEMO_EMAIL = "johndoe@example.com";
-export const DEMO_SUPABASE_EMAIL = "johndoe.quizcraft@gmail.com";
-export const DEMO_PASSWORD = "12345678";
+const AVATAR_BUCKET =
+  process.env.NEXT_PUBLIC_SUPABASE_AVATAR_BUCKET || "avatars";
 
 interface SignUpInput {
   name: string;
@@ -54,11 +53,15 @@ interface QuizCraftContextValue {
   closeAuthModal: () => void;
   signInWithPassword: (email: string, password: string) => Promise<AuthResult>;
   signUpWithPassword: (input: SignUpInput) => Promise<AuthResult>;
-  signInWithDemoAccount: () => Promise<AuthResult>;
   signOut: () => Promise<void>;
   updateProfile: (
-    updates: Partial<Pick<UserProfile, "name" | "role" | "bio" | "avatarColor">>
+    updates: Partial<
+      Pick<UserProfile, "name" | "role" | "bio" | "avatarColor" | "avatarUrl">
+    >
   ) => Promise<{ ok: boolean; message?: string }>;
+  uploadAvatar: (
+    file: File
+  ) => Promise<{ url: string | null; message?: string }>;
   refreshQuizzes: () => Promise<void>;
   refreshUserData: (userId?: string) => Promise<void>;
   saveQuiz: (
@@ -68,7 +71,6 @@ interface QuizCraftContextValue {
   deleteQuiz: (quizId: string) => Promise<{ error?: string }>;
   toggleQuizStatus: (quizId: string) => Promise<{ error?: string }>;
   toggleSaveQuiz: (quizId: string) => Promise<void>;
-  seedStarterQuizzes: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 const QuizCraftContext = createContext<QuizCraftContextValue | undefined>(
@@ -76,21 +78,47 @@ const QuizCraftContext = createContext<QuizCraftContextValue | undefined>(
 );
 
 async function ensureProfileForAuthUser(authUser: User): Promise<UserProfile> {
-  const { data: existing } = await supabase
+  let profileData: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    bio?: string | null;
+    avatar_color?: string | null;
+    avatar_url?: string | null;
+    created_at?: string | null;
+  } | null = null;
+
+  const { data: existing, error } = await supabase
     .from("profiles")
-    .select("id, name, email, role, bio, avatar_color, created_at")
+    .select("id, name, email, role, bio, avatar_color, avatar_url, created_at")
     .eq("id", authUser.id)
     .maybeSingle();
 
-  if (existing) {
+  if (error && error.message.includes("avatar_url")) {
+    const retry = await supabase
+      .from("profiles")
+      .select("id, name, email, role, bio, avatar_color, created_at")
+      .eq("id", authUser.id)
+      .maybeSingle();
+    profileData = retry.data;
+  } else {
+    profileData = existing;
+  }
+
+  if (profileData) {
     return {
-      id: existing.id,
-      name: existing.name,
-      email: existing.email,
-      role: existing.role,
-      bio: existing.bio ?? "",
-      avatarColor: existing.avatar_color ?? "bg-blue-600",
-      joinedAt: (existing.created_at ?? new Date().toISOString()).slice(0, 10),
+      id: profileData.id,
+      name: profileData.name,
+      email: profileData.email,
+      role: profileData.role,
+      bio: profileData.bio ?? "",
+      avatarColor: profileData.avatar_color ?? "bg-blue-600",
+      avatarUrl: profileData.avatar_url ?? null,
+      joinedAt: (profileData.created_at ?? new Date().toISOString()).slice(
+        0,
+        10
+      ),
     };
   }
 
@@ -121,6 +149,7 @@ async function ensureProfileForAuthUser(authUser: User): Promise<UserProfile> {
     role: inserted?.role ?? fallbackRole,
     bio: inserted?.bio ?? "",
     avatarColor: inserted?.avatar_color ?? "bg-blue-600",
+    avatarUrl: null,
     joinedAt: (inserted?.created_at ?? new Date().toISOString()).slice(0, 10),
   };
 }
@@ -146,22 +175,24 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const refreshUserData = useCallback(async (userIdOverride?: string) => {
-    const targetId = userIdOverride ?? currentUser?.id;
-    if (!targetId) {
-      setAttempts([]);
-      setSavedQuizIds([]);
-      return;
-    }
-    const [userAttempts, savedIds] = await Promise.all([
-      fetchUserAttemptsFromSupabase(targetId),
-      fetchSavedQuizIdsFromSupabase(targetId),
-    ]);
-    setAttempts(userAttempts);
-    setSavedQuizIds(savedIds);
-  }, [currentUser?.id]);
+  const refreshUserData = useCallback(
+    async (userIdOverride?: string) => {
+      const targetId = userIdOverride ?? currentUser?.id;
+      if (!targetId) {
+        setAttempts([]);
+        setSavedQuizIds([]);
+        return;
+      }
+      const [userAttempts, savedIds] = await Promise.all([
+        fetchUserAttemptsFromSupabase(targetId),
+        fetchSavedQuizIdsFromSupabase(targetId),
+      ]);
+      setAttempts(userAttempts);
+      setSavedQuizIds(savedIds);
+    },
+    [currentUser?.id]
+  );
 
-  // Initial load + auth listener
   useEffect(() => {
     let active = true;
 
@@ -279,18 +310,16 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (data.user && data.session) {
-        await supabase
-          .from("profiles")
-          .upsert({
-            id: data.user.id,
-            name: input.name.trim(),
-            email: input.email.trim().toLowerCase(),
-            role: input.role.trim() || "Student",
-            bio:
-              input.bio.trim() ||
-              "Exploring community quizzes and sharing study sets.",
-            avatar_color: chosenColor,
-          });
+        await supabase.from("profiles").upsert({
+          id: data.user.id,
+          name: input.name.trim(),
+          email: input.email.trim().toLowerCase(),
+          role: input.role.trim() || "Student",
+          bio:
+            input.bio.trim() ||
+            "Exploring community quizzes and sharing study sets.",
+          avatar_color: chosenColor,
+        });
         setAuthModalOpen(false);
         setAuthModalReason(null);
         return { ok: true };
@@ -306,77 +335,6 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const signInWithDemoAccount = useCallback(async (): Promise<AuthResult> => {
-    // 1. Try signing in directly with johndoe@example.com (works if created via Supabase Dashboard)
-    const primaryTry = await supabase.auth.signInWithPassword({
-      email: DEMO_EMAIL,
-      password: DEMO_PASSWORD,
-    });
-
-    if (!primaryTry.error) {
-      setAuthModalOpen(false);
-      setAuthModalReason(null);
-      return { ok: true };
-    }
-
-    // 2. Fallback to valid-domain demo account (Supabase blocks @example.com on client signUp)
-    const fallbackSignIn = await supabase.auth.signInWithPassword({
-      email: DEMO_SUPABASE_EMAIL,
-      password: DEMO_PASSWORD,
-    });
-
-    if (!fallbackSignIn.error) {
-      setAuthModalOpen(false);
-      setAuthModalReason(null);
-      return { ok: true };
-    }
-
-    // 3. Auto-create the valid-domain demo account if it doesn't exist yet
-    const signUpRes = await supabase.auth.signUp({
-      email: DEMO_SUPABASE_EMAIL,
-      password: DEMO_PASSWORD,
-      options: {
-        data: {
-          name: "John Doe",
-          role: "Student",
-        },
-      },
-    });
-
-    if (signUpRes.error) {
-      const msg = signUpRes.error.message.toLowerCase();
-      if (msg.includes("rate limit")) {
-        return {
-          ok: false,
-          message:
-            "Supabase email rate limit reached. In Supabase Dashboard → Authentication → Users, click 'Add user' to create johndoe@example.com (password: 12345678) with Auto Confirm enabled, or disable 'Confirm email' under Authentication → Providers → Email.",
-        };
-      }
-      return { ok: false, message: signUpRes.error.message };
-    }
-
-    if (signUpRes.data.user && signUpRes.data.session) {
-      await supabase.from("profiles").upsert({
-        id: signUpRes.data.user.id,
-        name: "John Doe",
-        email: DEMO_EMAIL,
-        role: "Student",
-        bio: "Demo student exploring QuizCraft community quizzes.",
-        avatar_color: "bg-blue-600",
-      });
-      setAuthModalOpen(false);
-      setAuthModalReason(null);
-      return { ok: true };
-    }
-
-    return {
-      ok: false,
-      needsEmailConfirmation: true,
-      message:
-        "Email confirmation is enabled in your Supabase Auth settings. Turn OFF 'Confirm email' under Authentication → Providers → Email, or add johndoe@example.com directly in Authentication → Users.",
-    };
-  }, []);
-
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     setCurrentUser(null);
@@ -387,21 +345,26 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = useCallback(
     async (
       updates: Partial<
-        Pick<UserProfile, "name" | "role" | "bio" | "avatarColor">
+        Pick<UserProfile, "name" | "role" | "bio" | "avatarColor" | "avatarUrl">
       >
     ): Promise<{ ok: boolean; message?: string }> => {
       if (!currentUser) {
         return { ok: false, message: "Please sign in first." };
       }
 
+      const payload: Record<string, string | null> = {
+        name: updates.name ?? currentUser.name,
+        role: updates.role ?? currentUser.role,
+        bio: updates.bio ?? currentUser.bio,
+        avatar_color: updates.avatarColor ?? currentUser.avatarColor,
+      };
+      if (updates.avatarUrl !== undefined) {
+        payload.avatar_url = updates.avatarUrl;
+      }
+
       const { error } = await supabase
         .from("profiles")
-        .update({
-          name: updates.name ?? currentUser.name,
-          role: updates.role ?? currentUser.role,
-          bio: updates.bio ?? currentUser.bio,
-          avatar_color: updates.avatarColor ?? currentUser.avatarColor,
-        })
+        .update(payload)
         .eq("id", currentUser.id);
 
       if (error) {
@@ -413,6 +376,38 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
       return { ok: true };
     },
     [currentUser, refreshQuizzes]
+  );
+
+  const uploadAvatar = useCallback(
+    async (file: File): Promise<{ url: string | null; message?: string }> => {
+      if (!currentUser) {
+        return { url: null, message: "Please sign in first." };
+      }
+
+      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const filePath = `${currentUser.id}/avatar-${Date.now()}.${ext}`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from(AVATAR_BUCKET)
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadErr) {
+        return { url: null, message: uploadErr.message };
+      }
+
+      const { data: urlData } = supabase.storage
+        .from(AVATAR_BUCKET)
+        .getPublicUrl(filePath);
+
+      const publicUrl = urlData.publicUrl;
+      const updateRes = await updateProfile({ avatarUrl: publicUrl });
+      if (!updateRes.ok) {
+        return { url: null, message: updateRes.message };
+      }
+
+      return { url: publicUrl };
+    },
+    [currentUser, updateProfile]
   );
 
   const saveQuiz = useCallback(
@@ -480,7 +475,6 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
         !isCurrentlySaved
       );
       if (error) {
-        // Revert if save failed
         setSavedQuizIds((prev) =>
           isCurrentlySaved
             ? [...prev, quizId]
@@ -490,147 +484,6 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
     },
     [currentUser, savedQuizIds, openAuthModal]
   );
-
-  const seedStarterQuizzes = useCallback(async (): Promise<{
-    ok: boolean;
-    error?: string;
-  }> => {
-    if (!currentUser) {
-      return { ok: false, error: "Please sign in first." };
-    }
-
-    const starters: QuizSaveInput[] = [
-      {
-        title: "Inside the Living Cell",
-        description:
-          "A friendly tour through cell parts, energy makers, and how plants and animals keep life running.",
-        subject: "Science",
-        difficulty: "Starter",
-        estimatedMinutes: 4,
-        status: "published",
-        questions: [
-          {
-            prompt:
-              "Which part of the cell turns food molecules into usable energy and is often called the cell's powerhouse?",
-            options: ["Nucleus", "Mitochondria", "Ribosome", "Golgi body"],
-            correctIndex: 1,
-            explanation:
-              "Mitochondria convert nutrients into usable cellular energy (ATP).",
-          },
-          {
-            prompt:
-              "What extra outer layer gives plant cells their firm, boxy shape compared to animal cells?",
-            options: [
-              "Cell wall",
-              "Cytoplasm",
-              "Nuclear membrane",
-              "Vacuole lining",
-            ],
-            correctIndex: 0,
-            explanation:
-              "Plant cells have a sturdy cell wall made of cellulose outside the cell membrane.",
-          },
-          {
-            prompt:
-              "Where inside a plant cell does photosynthesis capture sunlight to make sugar?",
-            options: ["Lysosome", "Chloroplast", "Centriole", "Ribosome"],
-            correctIndex: 1,
-            explanation:
-              "Chloroplasts contain chlorophyll, which absorbs light energy to build glucose.",
-          },
-        ],
-      },
-      {
-        title: "Everyday Geometry & Angles",
-        description:
-          "Sharpen your intuition on triangles, circles, and smart shortcuts without needing a calculator.",
-        subject: "Mathematics",
-        difficulty: "Starter",
-        estimatedMinutes: 5,
-        status: "published",
-        questions: [
-          {
-            prompt:
-              "If two angles inside a triangle measure 45° and 65°, what is the third angle?",
-            options: ["60°", "70°", "75°", "80°"],
-            correctIndex: 1,
-            explanation:
-              "Interior angles of a flat triangle add up to 180°. 180 − (45 + 65) = 70°.",
-          },
-          {
-            prompt:
-              "What do we call a straight line segment passing through the center of a circle from edge to edge?",
-            options: ["Radius", "Chord", "Diameter", "Tangent"],
-            correctIndex: 2,
-            explanation:
-              "The diameter passes through the center and equals twice the radius.",
-          },
-          {
-            prompt:
-              "How many degrees are in a full turn all the way around a point?",
-            options: ["180°", "270°", "360°", "400°"],
-            correctIndex: 2,
-            explanation: "A complete circle rotation equals 360°.",
-          },
-        ],
-      },
-      {
-        title: "Crossroads of the Silk Road",
-        description:
-          "Trade routes, inventions, and ideas that connected Asia, the Middle East, and Europe.",
-        subject: "History",
-        difficulty: "Intermediate",
-        estimatedMinutes: 4,
-        status: "published",
-        questions: [
-          {
-            prompt:
-              "Which valuable craft secret traveled west from China along the Silk Road and transformed bookmaking?",
-            options: [
-              "Papermaking",
-              "Bronze casting",
-              "Glassblowing",
-              "Olive pressing",
-            ],
-            correctIndex: 0,
-            explanation:
-              "Papermaking spread from China through Central Asia and made books far more accessible.",
-          },
-          {
-            prompt:
-              "Which Central Asian oasis city became famous for its turquoise-domed learning centers and bazaars?",
-            options: ["Samarkand", "Carthage", "Athens", "Kyoto"],
-            correctIndex: 0,
-            explanation:
-              "Samarkand sat at the crossroads of Silk Road trade between China, Persia, and India.",
-          },
-          {
-            prompt:
-              "Which domesticated animal was prized for carrying heavy loads across the Taklamakan Desert?",
-            options: [
-              "Bactrian two-humped camel",
-              "Mountain llama",
-              "Draft horse",
-              "Water buffalo",
-            ],
-            correctIndex: 0,
-            explanation:
-              "Bactrian camels withstand scorching heat and freezing desert winters.",
-          },
-        ],
-      },
-    ];
-
-    for (const item of starters) {
-      const res = await saveQuizToSupabase(item, currentUser.id);
-      if (res.error) {
-        return { ok: false, error: res.error };
-      }
-    }
-
-    await refreshQuizzes();
-    return { ok: true };
-  }, [currentUser, refreshQuizzes]);
 
   return (
     <QuizCraftContext.Provider
@@ -647,16 +500,15 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
         closeAuthModal,
         signInWithPassword,
         signUpWithPassword,
-        signInWithDemoAccount,
         signOut,
         updateProfile,
+        uploadAvatar,
         refreshQuizzes,
         refreshUserData,
         saveQuiz,
         deleteQuiz,
         toggleQuizStatus,
         toggleSaveQuiz,
-        seedStarterQuizzes,
       }}
     >
       {children}

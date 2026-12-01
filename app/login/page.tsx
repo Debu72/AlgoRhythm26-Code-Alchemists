@@ -6,28 +6,22 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Check,
-  KeyRound,
+  CheckCircle2,
+  Lightbulb,
   Loader2,
   Lock,
   Mail,
   Sparkles,
+  Trophy,
   User,
 } from "lucide-react";
-import {
-  DEMO_EMAIL,
-  DEMO_PASSWORD,
-  useQuizCraft,
-} from "@/context/QuizCraftContext";
+import { useQuizCraft } from "@/context/QuizCraftContext";
 import { AVATAR_COLORS } from "@/lib/subjects";
 
 export default function LoginPage() {
   const router = useRouter();
-  const {
-    currentUser,
-    signInWithPassword,
-    signUpWithPassword,
-    signInWithDemoAccount,
-  } = useQuizCraft();
+  const { currentUser, signInWithPassword, signUpWithPassword } =
+    useQuizCraft();
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
@@ -49,21 +43,6 @@ export default function LoginPage() {
     setBusy(true);
     setErrorMsg(null);
     setInfoMsg(null);
-
-    // If user typed demo credentials directly, use smart demo flow too
-    if (
-      email.trim().toLowerCase() === DEMO_EMAIL &&
-      password === DEMO_PASSWORD
-    ) {
-      const demoRes = await signInWithDemoAccount();
-      setBusy(false);
-      if (!demoRes.ok) {
-        setErrorMsg(demoRes.message ?? "Could not sign in.");
-        return;
-      }
-      router.push("/account");
-      return;
-    }
 
     const res = await signInWithPassword(email, password);
     setBusy(false);
@@ -108,27 +87,6 @@ export default function LoginPage() {
     router.push("/account");
   };
 
-  const handleFillDemo = () => {
-    setMode("signin");
-    setEmail(DEMO_EMAIL);
-    setPassword(DEMO_PASSWORD);
-    setErrorMsg(null);
-    setInfoMsg(null);
-  };
-
-  const handleQuickDemoSignIn = async () => {
-    setBusy(true);
-    setErrorMsg(null);
-    setInfoMsg(null);
-    const res = await signInWithDemoAccount();
-    setBusy(false);
-    if (!res.ok) {
-      setErrorMsg(res.message ?? "Could not sign in with demo account.");
-      return;
-    }
-    router.push("/account");
-  };
-
   if (currentUser) {
     return (
       <div className="mx-auto max-w-lg px-4 py-14 sm:px-6 qc-enter">
@@ -137,7 +95,7 @@ export default function LoginPage() {
             <Sparkles className="h-3.5 w-3.5" />
             <span>Signed In</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900">
+          <h1 className="font-display text-2xl font-bold text-slate-900">
             Welcome, {currentUser.name}!
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
@@ -164,69 +122,102 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <div className="grid items-stretch gap-6 lg:grid-cols-12">
-        {/* Left Educational Welcome & Demo Card */}
-        <div className="flex flex-col justify-between rounded-[28px] p-7 qc-card lg:col-span-5">
-          <div>
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div className="grid items-stretch gap-7 lg:grid-cols-12">
+        {/* Left: Editorial Welcome + Floating Study Showcase */}
+        <div className="relative flex flex-col justify-between overflow-hidden rounded-[28px] p-7 qc-card lg:col-span-5">
+          {/* Subtle warm desk-lamp & indigo radial backdrop */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-blue-100/75 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-12 left-4 h-44 w-52 rounded-full bg-amber-100/65 blur-3xl"
+          />
+
+          <div className="relative">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/80 px-3 py-1 text-xs font-semibold text-[#2B59FF]">
               <Sparkles className="h-3.5 w-3.5" />
               <span>QuizCraft Study Hall</span>
             </div>
-            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Learn, create, and grow together.
+            <h1 className="font-display mt-4 text-3xl font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-[34px]">
+              Where curiosity becomes mastery.
             </h1>
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-              Sign in or create an account to build your own multiple-choice
-              quizzes, track your scores, and climb quiz leaderboards.
+            <p className="mt-3 text-sm leading-relaxed text-slate-600">
+              Craft thoughtful multiple-choice quizzes, practice calmly at your
+              own pace, and learn from instant answer notes.
             </p>
           </div>
 
-          {/* Demo Account Highlight Box */}
-          <div className="mt-8 rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/85 via-white to-amber-50/50 p-4">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#2B59FF]">
-              <KeyRound className="h-4 w-4" />
-              <span>Demo Student Account</span>
+          {/* Floating Glass Artifacts */}
+          <div className="relative my-7 space-y-3.5 py-2">
+            {/* Floating Card 1 */}
+            <div className="qc-float-1 ml-0 mr-6 rounded-2xl p-3.5 qc-glass-pill">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">
+                      Inside the Living Cell
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      5 of 5 answered • Science
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
+                  100%
+                </span>
+              </div>
             </div>
-            <div className="mt-2.5 space-y-1 text-xs text-slate-700">
-              <p>
-                Email:{" "}
-                <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-slate-900">
-                  {DEMO_EMAIL}
-                </code>
-              </p>
-              <p>
-                Password:{" "}
-                <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-slate-900">
-                  {DEMO_PASSWORD}
-                </code>
-              </p>
+
+            {/* Floating Card 2 */}
+            <div className="qc-float-2 ml-6 mr-0 rounded-2xl p-3.5 qc-glass-pill">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                  <Lightbulb className="h-3.5 w-3.5" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                    Instant Study Note
+                  </p>
+                  <p className="mt-0.5 text-xs leading-snug text-slate-700">
+                    Mitochondria turn food molecules into cellular energy.
+                  </p>
+                </div>
+              </div>
             </div>
-            <div className="mt-3.5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleQuickDemoSignIn}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#2B59FF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#2147D6] cursor-pointer"
-              >
-                <span>Instant Demo Sign In</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleFillDemo}
-                className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                Fill Credentials
-              </button>
+
+            {/* Floating Card 3 */}
+            <div className="qc-float-3 ml-2 mr-8 rounded-2xl p-3 qc-glass-pill">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-50 text-[#2B59FF]">
+                    <Trophy className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-xs font-bold text-slate-900">
+                    #1 Maya Lin
+                  </span>
+                </div>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  96% • 01m 14s
+                </span>
+              </div>
             </div>
           </div>
+
+          <p className="relative text-xs text-slate-500">
+            Join classmates, peer tutors, and lifelong learners sharing quizzes
+            every day.
+          </p>
         </div>
 
-        {/* Right Auth Form Card */}
+        {/* Right: Auth Form Card */}
         <div className="rounded-[28px] p-6 sm:p-8 qc-card qc-glow-soft lg:col-span-7">
-          <div className="mb-6 grid grid-cols-2 rounded-2xl bg-slate-100/90 p-1">
+          <div className="mb-6 grid grid-cols-2 rounded-2xl p-1.5 qc-glass-pill">
             <button
               type="button"
               onClick={() => {
@@ -236,7 +227,7 @@ export default function LoginPage() {
               }}
               className={`rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer ${
                 mode === "signin"
-                  ? "bg-white text-slate-900 shadow-xs"
+                  ? "bg-[#2B59FF] text-white shadow-[0_6px_16px_-6px_rgba(43,89,255,0.6),inset_0_1px_0_rgba(255,255,255,0.25)]"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -251,7 +242,7 @@ export default function LoginPage() {
               }}
               className={`rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer ${
                 mode === "signup"
-                  ? "bg-white text-slate-900 shadow-xs"
+                  ? "bg-[#2B59FF] text-white shadow-[0_6px_16px_-6px_rgba(43,89,255,0.6),inset_0_1px_0_rgba(255,255,255,0.25)]"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -283,7 +274,7 @@ export default function LoginPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="johndoe@example.com"
+                    placeholder="you@school.edu"
                     className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-[#2B59FF] focus:ring-3 focus:ring-[#2B59FF]/12"
                   />
                 </div>

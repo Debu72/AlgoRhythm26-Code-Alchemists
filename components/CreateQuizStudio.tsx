@@ -421,7 +421,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
             <Sparkles className="h-3.5 w-3.5" />
             <span>Quiz Studio</span>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             {existingQuiz ? "Edit your quiz" : "Craft a new community quiz"}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -430,7 +430,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
           </p>
         </div>
 
-        <div className="inline-flex self-start rounded-full border border-slate-200 bg-white/85 p-1 shadow-xs">
+        <div className="inline-flex self-start rounded-full p-1 qc-glass-pill">
           <button
             type="button"
             onClick={() => setPreviewMode(false)}
@@ -738,7 +738,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
             </button>
           </section>
 
-          <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white/90 px-5 py-4 shadow-[0_14px_36px_-12px_rgba(23,32,51,0.18)] backdrop-blur-md">
+          <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4 qc-glass-pill">
             <div className="text-xs text-slate-500">
               {currentUser ? (
                 <span>

@@ -36,6 +36,7 @@ create table if not exists public.profiles (
   role text not null default 'Student',
   bio text not null default '',
   avatar_color text not null default 'bg-blue-600',
+  avatar_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -329,6 +330,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 declare
   v_user_id uuid := auth.uid();
   v_quiz_status public.quiz_status;
@@ -384,6 +386,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 declare
   v_user_id uuid := auth.uid();
   v_attempt public.attempts%rowtype;
@@ -481,6 +484,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 declare
   v_user_id uuid := auth.uid();
   v_attempt public.attempts%rowtype;
@@ -544,6 +548,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 declare
   v_user_id uuid := auth.uid();
   v_creator_id uuid;
@@ -657,7 +662,7 @@ grant insert, update, delete on public.quizzes, public.questions, public.questio
 grant select on public.question_keys to authenticated;
 
 grant select on public.attempts, public.attempt_answers to authenticated;
-grant select, insert, delete on public.saved_quizzes to authenticated;
+grant select, insert, update, delete on public.saved_quizzes to authenticated;
 
 grant execute on function public.start_quiz_attempt(uuid) to authenticated;
 grant execute on function public.submit_quiz_attempt(uuid, jsonb) to authenticated;

@@ -7,12 +7,14 @@ import {
   Award,
   BarChart3,
   Bookmark,
+  Camera,
   Check,
   Clock,
   Edit3,
   Eye,
   FileText,
   History,
+  Loader2,
   LogIn,
   LogOut,
   PenLine,
@@ -24,7 +26,7 @@ import {
 } from "lucide-react";
 import { useQuizCraft } from "@/context/QuizCraftContext";
 import { AVATAR_COLORS, SUBJECT_STYLES } from "@/lib/subjects";
-import { getInitials } from "@/components/Navbar";
+import { UserAvatar } from "@/components/UserAvatar";
 import { QuizCard } from "@/components/QuizCard";
 
 export default function AccountPage() {
@@ -36,6 +38,7 @@ export default function AccountPage() {
     isReady,
     signOut,
     updateProfile,
+    uploadAvatar,
     deleteQuiz,
     toggleQuizStatus,
   } = useQuizCraft();
@@ -48,6 +51,8 @@ export default function AccountPage() {
   const [editRole, setEditRole] = useState("");
   const [editBio, setEditBio] = useState("");
   const [editColor, setEditColor] = useState(AVATAR_COLORS[0]);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const myQuizzes = useMemo(() => {
@@ -93,19 +98,39 @@ export default function AccountPage() {
     setEditRole(currentUser.role);
     setEditBio(currentUser.bio);
     setEditColor(currentUser.avatarColor);
+    setProfileNotice(null);
     setEditingProfile(true);
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editName.trim()) return;
-    await updateProfile({
+    const res = await updateProfile({
       name: editName.trim(),
       role: editRole.trim() || "Student",
       bio: editBio.trim(),
       avatarColor: editColor,
     });
+    if (!res.ok) {
+      setProfileNotice(res.message ?? "Could not save profile changes.");
+      return;
+    }
+    setProfileNotice(null);
     setEditingProfile(false);
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    setProfileNotice(null);
+    const res = await uploadAvatar(file);
+    setUploadingAvatar(false);
+    if (!res.url) {
+      setProfileNotice(res.message ?? "Could not upload profile picture.");
+    } else {
+      setProfileNotice("Profile picture updated!");
+    }
   };
 
   if (!isReady) {
@@ -172,11 +197,13 @@ export default function AccountPage() {
         {!editingProfile ? (
           <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div
-                className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-md ${currentUser.avatarColor}`}
-              >
-                {getInitials(currentUser.name)}
-              </div>
+              <UserAvatar
+                name={currentUser.name}
+                avatarColor={currentUser.avatarColor}
+                avatarUrl={currentUser.avatarUrl}
+                sizeClass="h-16 w-16"
+                textClass="text-xl"
+              />
 
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -231,7 +258,49 @@ export default function AccountPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {profileNotice && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-medium text-slate-800">
+                {profileNotice}
+              </div>
+            )}
+
+            {/* Profile Picture Upload Row */}
+            <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+              <UserAvatar
+                name={editName || currentUser.name}
+                avatarColor={editColor}
+                avatarUrl={currentUser.avatarUrl}
+                sizeClass="h-14 w-14"
+                textClass="text-lg"
+              />
+              <div>
+                <p className="text-xs font-bold text-slate-800">
+                  Profile Picture
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Upload a square photo (PNG or JPG).
+                </p>
+                <label className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-[#2B59FF] cursor-pointer">
+                  {uploadingAvatar ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Camera className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {uploadingAvatar ? "Uploading..." : "Upload Photo"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingAvatar}
+                    onChange={handleAvatarUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Display Name
@@ -246,6 +315,24 @@ export default function AccountPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Email Address{" "}
+                  <span className="font-normal text-slate-400">
+                    (cannot be changed)
+                  </span>
+                </label>
+                <input
+                  type="email"
+                  value={currentUser.email}
+                  disabled
+                  readOnly
+                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-sm text-slate-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Role or Grade
                 </label>
                 <input
@@ -258,7 +345,7 @@ export default function AccountPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Badge Color
+                  Fallback Badge Color
                 </label>
                 <div className="flex h-[38px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
                   {AVATAR_COLORS.map((color) => (
@@ -337,7 +424,7 @@ export default function AccountPage() {
 
       {/* Tabs Navigation */}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex flex-wrap gap-1.5 rounded-full border border-slate-200/85 bg-white/85 p-1.5 shadow-xs">
+        <div className="inline-flex flex-wrap gap-1.5 rounded-full p-1.5 qc-glass-pill">
           <button
             type="button"
             onClick={() => setActiveTab("my-quizzes")}

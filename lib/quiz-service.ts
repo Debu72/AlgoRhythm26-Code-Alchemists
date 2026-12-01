@@ -45,6 +45,7 @@ interface RawProfileRow {
   name: string;
   role: string;
   avatar_color: string;
+  avatar_url?: string | null;
 }
 
 interface RawQuizRow {
@@ -72,6 +73,7 @@ function normalizeCreator(
     name: profile?.name || "Community Member",
     role: profile?.role || "Learner",
     avatarColor: profile?.avatar_color || "bg-blue-600",
+    avatarUrl: profile?.avatar_url ?? null,
   };
 }
 
@@ -133,7 +135,7 @@ export async function fetchQuizzesFromSupabase(): Promise<{
         status,
         featured,
         created_at,
-        profiles:creator_id ( id, name, role, avatar_color ),
+        profiles:creator_id ( id, name, role, avatar_color, avatar_url ),
         questions (
           id,
           position,
@@ -147,6 +149,55 @@ export async function fetchQuizzesFromSupabase(): Promise<{
   ]);
 
   if (error) {
+    // Graceful fallback if avatar_url migration hasn't been run yet
+    if (error.message.includes("avatar_url")) {
+      const retry = await supabase
+        .from("quizzes")
+        .select(
+          `
+          id,
+          creator_id,
+          title,
+          description,
+          subject,
+          difficulty,
+          estimated_minutes,
+          status,
+          featured,
+          created_at,
+          profiles:creator_id ( id, name, role, avatar_color ),
+          questions (
+            id,
+            position,
+            prompt,
+            question_options ( id, position, option_text )
+          )
+        `
+        )
+        .order("created_at", { ascending: false });
+      if (retry.error) return { quizzes: [], error: retry.error.message };
+      const statsMap = new Map<
+        string,
+        { attemptsCount: number; averageScore: number }
+      >();
+      if (Array.isArray(statsRes.data)) {
+        for (const row of statsRes.data as Array<{
+          quiz_id: string;
+          attempts_count: number;
+          average_score: number;
+        }>) {
+          statsMap.set(row.quiz_id, {
+            attemptsCount: Number(row.attempts_count) || 0,
+            averageScore: Number(row.average_score) || 0,
+          });
+        }
+      }
+      return {
+        quizzes: ((retry.data ?? []) as RawQuizRow[]).map((row) =>
+          mapQuizRow(row, statsMap)
+        ),
+      };
+    }
     return { quizzes: [], error: error.message };
   }
 
@@ -550,6 +601,7 @@ export async function fetchQuizLeaderboardRpc(
       rank: number;
       participant_name: string;
       avatar_color: string;
+      avatar_url?: string | null;
       score_percent: number;
       correct_count: number;
       total_questions: number;
@@ -560,6 +612,7 @@ export async function fetchQuizLeaderboardRpc(
     rank: Number(row.rank),
     participantName: row.participant_name,
     avatarColor: row.avatar_color || "bg-blue-600",
+    avatarUrl: row.avatar_url ?? null,
     scorePercent: Math.round(Number(row.score_percent) || 0),
     correctCount: row.correct_count,
     totalQuestions: row.total_questions,
@@ -627,7 +680,7 @@ export async function toggleSavedQuizInSupabase(
   if (shouldSave) {
     return supabase
       .from("saved_quizzes")
-      .upsert({ user_id: userId, quiz_id: quizId });
+      .insert({ user_id: userId, quiz_id: quizId });
   }
   return supabase
     .from("saved_quizzes")

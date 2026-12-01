@@ -12,7 +12,7 @@ import {
 import { Quiz } from "@/lib/types";
 import { DIFFICULTY_STYLES, SUBJECT_STYLES } from "@/lib/subjects";
 import { useQuizCraft } from "@/context/QuizCraftContext";
-import { getInitials } from "./Navbar";
+import { UserAvatar } from "./UserAvatar";
 
 interface QuizCardProps {
   quiz: Quiz;
@@ -67,7 +67,7 @@ export function QuizCard({ quiz, bestScore }: QuizCardProps) {
 
         {/* Title & description */}
         <Link href={`/quiz/${quiz.id}`} className="block">
-          <h3 className="text-lg font-bold leading-snug tracking-tight text-slate-900 transition-colors group-hover:text-[#2B59FF]">
+          <h3 className="font-display text-[19px] font-bold leading-snug tracking-tight text-slate-900 transition-colors group-hover:text-[#2B59FF]">
             {quiz.title}
           </h3>
         </Link>
@@ -77,11 +77,13 @@ export function QuizCard({ quiz, bestScore }: QuizCardProps) {
 
         {/* Creator line */}
         <div className="mt-4 flex items-center gap-2.5">
-          <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${quiz.creator.avatarColor}`}
-          >
-            {getInitials(quiz.creator.name)}
-          </span>
+          <UserAvatar
+            name={quiz.creator.name}
+            avatarColor={quiz.creator.avatarColor}
+            avatarUrl={quiz.creator.avatarUrl}
+            sizeClass="h-7 w-7"
+            textClass="text-[11px]"
+          />
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-slate-800">
               {quiz.creator.name}

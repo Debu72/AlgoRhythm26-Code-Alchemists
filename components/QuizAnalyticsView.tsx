@@ -135,7 +135,7 @@ export function QuizAnalyticsView() {
                 <span>Creator Analytics</span>
               </span>
             </div>
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 className="font-display mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               {quiz.title}
             </h1>
             <p className="mt-1 text-sm text-slate-600">

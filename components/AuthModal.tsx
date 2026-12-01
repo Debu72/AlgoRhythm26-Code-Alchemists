@@ -2,12 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { X, Sparkles, Check, ArrowRight, KeyRound, Loader2 } from "lucide-react";
-import {
-  DEMO_EMAIL,
-  DEMO_PASSWORD,
-  useQuizCraft,
-} from "@/context/QuizCraftContext";
+import { X, Sparkles, Check, ArrowRight, Loader2 } from "lucide-react";
+import { useQuizCraft } from "@/context/QuizCraftContext";
 import { AVATAR_COLORS } from "@/lib/subjects";
 
 export function AuthModal() {
@@ -17,7 +13,6 @@ export function AuthModal() {
     closeAuthModal,
     signInWithPassword,
     signUpWithPassword,
-    signInWithDemoAccount,
   } = useQuizCraft();
 
   const [tab, setTab] = useState<"signin" | "register">("signin");
@@ -36,7 +31,9 @@ export function AuthModal() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || password.length < 6) {
-      setErrorMsg("Enter your name, email, and a password (at least 6 characters).");
+      setErrorMsg(
+        "Enter your name, email, and a password (at least 6 characters)."
+      );
       return;
     }
     setBusy(true);
@@ -90,30 +87,14 @@ export function AuthModal() {
     setPassword("");
   };
 
-  const handleDemoLogin = async () => {
-    setBusy(true);
-    setErrorMsg(null);
-    setInfoMsg(null);
-    const res = await signInWithDemoAccount();
-    setBusy(false);
-    if (!res.ok) {
-      setErrorMsg(res.message ?? "Could not sign in with demo account.");
-    }
-  };
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
       <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl border border-slate-200/90 bg-white/95 p-6 shadow-[0_24px_60px_-15px_rgba(23,32,51,0.28)] backdrop-blur-md qc-enter">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-16 right-0 h-36 w-56 rounded-full bg-blue-100/70 blur-2xl"
-        />
-
         <button
           type="button"
           onClick={closeAuthModal}
@@ -229,28 +210,6 @@ export function AuthModal() {
                 </>
               )}
             </button>
-
-            <div className="rounded-2xl border border-blue-200/80 bg-blue-50/60 p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                  <KeyRound className="h-3.5 w-3.5 text-[#2B59FF]" />
-                  <span>Demo Account</span>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleDemoLogin}
-                  className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#2B59FF] shadow-xs hover:bg-blue-100/70 cursor-pointer"
-                >
-                  Use Demo Account
-                </button>
-              </div>
-              <p className="mt-1.5 text-xs text-slate-600">
-                Email: <span className="font-semibold text-slate-800">{DEMO_EMAIL}</span>
-                {" • "}
-                Password: <span className="font-semibold text-slate-800">{DEMO_PASSWORD}</span>
-              </p>
-            </div>
           </form>
         ) : (
           <form onSubmit={handleRegister} className="space-y-3">

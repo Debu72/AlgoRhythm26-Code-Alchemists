@@ -28,8 +28,6 @@ export default function HomePage() {
     savedQuizIds,
     isReady,
     dbNotice,
-    seedStarterQuizzes,
-    openAuthModal,
   } = useQuizCraft();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -42,8 +40,6 @@ export default function HomePage() {
   const [sortBy, setSortBy] = useState<"popular" | "newest" | "quickest">(
     "popular"
   );
-  const [seeding, setSeeding] = useState(false);
-  const [seedError, setSeedError] = useState<string | null>(null);
 
   const publishedQuizzes = useMemo(
     () => quizzes.filter((q) => q.status === "published"),
@@ -116,20 +112,6 @@ export default function HomePage() {
     sortBy,
   ]);
 
-  const handleLoadStarters = async () => {
-    if (!currentUser) {
-      openAuthModal("Sign in (or use the demo account) to add starter quizzes.");
-      return;
-    }
-    setSeeding(true);
-    setSeedError(null);
-    const res = await seedStarterQuizzes();
-    setSeeding(false);
-    if (!res.ok) {
-      setSeedError(res.error ?? "Could not add starter quizzes.");
-    }
-  };
-
   const firstName = currentUser?.name.split(" ")[0];
 
   return (
@@ -152,7 +134,7 @@ export default function HomePage() {
               <span>Community Study Hub</span>
             </div>
 
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
               {firstName
                 ? `Welcome back, ${firstName}. Ready to learn something new?`
                 : "Learn together, one thoughtful quiz at a time."}
@@ -284,7 +266,7 @@ export default function HomePage() {
 
       {/* Search & Subject Filters */}
       <section id="quiz-library" className="mt-9">
-        <div className="flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white/75 p-4 backdrop-blur-sm sm:p-5">
+        <div className="flex flex-col gap-4 rounded-3xl p-4 qc-glass-pill sm:p-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -397,29 +379,15 @@ export default function HomePage() {
               The community library is ready for its first quizzes
             </h3>
             <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-              Create your own quiz from scratch or add 3 starter quizzes to try
-              attempting and scoring right away.
+              Be the first member to craft and publish a multiple-choice quiz
+              for the study community.
             </p>
-            {seedError && (
-              <p className="mt-3 text-xs font-semibold text-rose-600">
-                {seedError}
-              </p>
-            )}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                disabled={seeding}
-                onClick={handleLoadStarters}
-                className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#2147D6] disabled:opacity-60 cursor-pointer"
-              >
-                {seeding && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>Load 3 Starter Quizzes</span>
-              </button>
               <Link
                 href="/create"
-                className="rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-full bg-[#2B59FF] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#2147D6]"
               >
-                Create Custom Quiz
+                Create First Quiz
               </Link>
             </div>
           </div>

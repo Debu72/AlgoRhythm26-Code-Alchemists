@@ -5,16 +5,8 @@ import { usePathname } from "next/navigation";
 import { Compass, PenLine, UserCircle2, LogIn, Sparkles } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
+import { UserAvatar } from "./UserAvatar";
 import { useQuizCraft } from "@/context/QuizCraftContext";
-
-export function getInitials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 export function Navbar() {
   const pathname = usePathname();
@@ -44,7 +36,7 @@ export function Navbar() {
         {/* Desktop navigation */}
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/75 p-1 shadow-xs md:flex"
+          className="hidden items-center gap-1 rounded-full p-1 qc-glass-pill md:flex"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -55,8 +47,8 @@ export function Navbar() {
                 href={item.href}
                 className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200 ${
                   active
-                    ? "bg-[#2B59FF] text-white shadow-[0_6px_16px_-6px_rgba(43,89,255,0.55)]"
-                    : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+                    ? "bg-[#2B59FF] text-white shadow-[0_6px_18px_-6px_rgba(43,89,255,0.65),inset_0_1px_0_rgba(255,255,255,0.28)]"
+                    : "text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:hover:bg-white/10"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -83,11 +75,13 @@ export function Navbar() {
               href="/account"
               className="group inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/85 py-1 pl-1.5 pr-3.5 shadow-xs transition-all hover:border-blue-200 hover:shadow-[0_6px_18px_-8px_rgba(43,89,255,0.28)]"
             >
-              <span
-                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white ${currentUser.avatarColor}`}
-              >
-                {getInitials(currentUser.name)}
-              </span>
+              <UserAvatar
+                name={currentUser.name}
+                avatarColor={currentUser.avatarColor}
+                avatarUrl={currentUser.avatarUrl}
+                sizeClass="h-7 w-7"
+                textClass="text-xs"
+              />
               <span className="hidden max-w-[120px] truncate text-sm font-semibold text-slate-800 sm:inline">
                 {currentUser.name}
               </span>

@@ -32,6 +32,7 @@ export interface QuizCreator {
   name: string;
   role: string;
   avatarColor: string;
+  avatarUrl?: string | null;
 }
 
 export interface Quiz {
@@ -80,6 +81,7 @@ export interface LeaderboardEntry {
   rank: number;
   participantName: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   scorePercent: number;
   correctCount: number;
   totalQuestions: number;
@@ -106,5 +108,6 @@ export interface UserProfile {
   role: string;
   bio: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   joinedAt: string;
 }

@@ -31,11 +31,11 @@ export function BrandMark({ size = 34 }: { size?: number }) {
         </svg>
       </div>
       <div className="flex flex-col leading-none">
-        <span className="text-[18px] font-bold tracking-tight text-slate-900">
+        <span className="font-display text-[19px] font-bold tracking-tight text-slate-900">
           Quiz<span className="text-[#2B59FF]">Craft</span>
         </span>
-        <span className="text-[10.5px] font-medium tracking-wide text-slate-500">
-          Study Community
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+          Study Hall
         </span>
       </div>
     </div>
