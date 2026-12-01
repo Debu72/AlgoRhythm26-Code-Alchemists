@@ -1,26 +1,95 @@
 @import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --qc-bg: #f6f8fc;
+  --qc-surface: #ffffff;
+  --qc-ink: #172033;
+  --qc-muted: #5a657d;
+  --qc-primary: #2b59ff;
+  --qc-primary-hover: #2147d6;
+  --qc-border: rgba(218, 226, 240, 0.85);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--qc-bg);
+  --color-foreground: var(--qc-ink);
+  --font-sans: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--qc-bg);
+  background-image:
+    radial-gradient(64rem 42rem at 8% -6%, rgba(43, 89, 255, 0.065), transparent 60%),
+    radial-gradient(50rem 36rem at 94% 4%, rgba(245, 158, 11, 0.055), transparent 58%),
+    radial-gradient(48rem 34rem at 55% 100%, rgba(16, 185, 129, 0.045), transparent 60%);
+  background-attachment: fixed;
+  color: var(--qc-ink);
+  font-family: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Subtle frosted surface — just enough glass for depth without sacrificing readability */
+.qc-glass {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.qc-glass-nav {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Gentle student-friendly halo on interactive cards */
+.qc-card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(220, 227, 239, 0.9);
+  box-shadow: 0 4px 18px -8px rgba(23, 32, 51, 0.07);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+.qc-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(43, 89, 255, 0.24);
+  box-shadow:
+    0 14px 32px -14px rgba(43, 89, 255, 0.18),
+    0 0 0 1px rgba(43, 89, 255, 0.08);
+}
+
+.qc-glow-soft {
+  box-shadow:
+    0 10px 30px -12px rgba(43, 89, 255, 0.22),
+    0 0 24px -8px rgba(43, 89, 255, 0.12);
+}
+
+.qc-option-selected {
+  border-color: rgba(43, 89, 255, 0.55);
+  background: rgba(239, 244, 255, 0.82);
+  box-shadow:
+    0 0 0 3px rgba(43, 89, 255, 0.1),
+    0 8px 20px -10px rgba(43, 89, 255, 0.22);
+}
+
+@keyframes qcFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.qc-enter {
+  animation: qcFadeSlide 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
