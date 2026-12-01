@@ -3,7 +3,7 @@ import { BrandMark } from "./BrandMark";
 
 export function Footer() {
   return (
-    <footer className="mt-auto hidden border-t border-slate-200/70 bg-white/60 backdrop-blur-sm md:block">
+    <footer className="mt-auto hidden border-t border-slate-200/70 bg-white/60 pb-24 backdrop-blur-sm md:block">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-7 text-sm text-slate-500 sm:flex-row sm:px-6">
         <div className="flex items-center gap-3">
           <BrandMark size={28} />

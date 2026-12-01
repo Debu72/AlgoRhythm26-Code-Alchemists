@@ -38,7 +38,7 @@ export default function RootLayout({
           <Suspense fallback={<NavbarFallback />}>
             <Navbar />
           </Suspense>
-          <main className="relative z-10 flex-1 pb-24 md:pb-0">{children}</main>
+          <main className="relative z-10 flex-1 pb-28">{children}</main>
           <Footer />
           <AuthModal />
           <InterestsModal />

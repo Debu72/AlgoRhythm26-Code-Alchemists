@@ -6,14 +6,11 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Check,
-  CheckCircle2,
   KeyRound,
-  Lightbulb,
   Loader2,
   Lock,
   Mail,
   Sparkles,
-  Trophy,
   User,
 } from "lucide-react";
 import {
@@ -22,6 +19,7 @@ import {
   useQuizCraft,
 } from "@/context/QuizCraftContext";
 import { AVATAR_COLORS } from "@/lib/subjects";
+import { LoginShowcase } from "@/components/LoginShowcase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -154,96 +152,8 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <div className="grid items-stretch gap-7 lg:grid-cols-12">
-        {/* Left: Editorial Welcome + Floating Study Showcase */}
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-[28px] p-7 qc-card lg:col-span-5">
-          {/* Subtle warm desk-lamp & indigo radial backdrop */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-blue-100/75 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-12 left-4 h-44 w-52 rounded-full bg-amber-100/65 blur-3xl"
-          />
-
-          <div className="relative">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/80 px-3 py-1 text-xs font-semibold text-[#2B59FF]">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>QuizCraft Study Hall</span>
-            </div>
-            <h1 className="font-display mt-4 text-3xl font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-[34px]">
-              Where curiosity becomes mastery.
-            </h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              Craft thoughtful multiple-choice quizzes, practice calmly at your
-              own pace, and learn from instant answer notes.
-            </p>
-          </div>
-
-          {/* Floating Glass Artifacts */}
-          <div className="relative my-7 space-y-3.5 py-2">
-            {/* Floating Card 1 */}
-            <div className="qc-float-1 ml-0 mr-6 rounded-2xl p-3.5 qc-glass-pill">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                    <CheckCircle2 className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">
-                      Inside the Living Cell
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      5 of 5 answered • Science
-                    </p>
-                  </div>
-                </div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
-                  100%
-                </span>
-              </div>
-            </div>
-
-            {/* Floating Card 2 */}
-            <div className="qc-float-2 ml-6 mr-0 rounded-2xl p-3.5 qc-glass-pill">
-              <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                  <Lightbulb className="h-3.5 w-3.5" />
-                </span>
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                    Instant Study Note
-                  </p>
-                  <p className="mt-0.5 text-xs leading-snug text-slate-700">
-                    Mitochondria turn food molecules into cellular energy.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Floating Card 3 */}
-            <div className="qc-float-3 ml-2 mr-8 rounded-2xl p-3 qc-glass-pill">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-50 text-[#2B59FF]">
-                    <Trophy className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-xs font-bold text-slate-900">
-                    #1 Maya Lin
-                  </span>
-                </div>
-                <span className="text-[11px] font-semibold text-slate-500">
-                  96% • 01m 14s
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <p className="relative text-xs text-slate-500">
-            Join classmates, peer tutors, and lifelong learners sharing quizzes
-            every day.
-          </p>
-        </div>
+        {/* Left: Animated Auto-Quiz Submission & Feature Showcase */}
+        <LoginShowcase />
 
         {/* Right: Auth Form Card */}
         <div className="rounded-[28px] p-6 sm:p-8 qc-card qc-glow-soft lg:col-span-7">

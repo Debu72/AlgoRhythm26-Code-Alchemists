@@ -808,7 +808,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
             </button>
           </section>
 
-          <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4 qc-glass-pill md:bottom-4">
+          <div className="sticky bottom-24 z-20 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4 qc-glass-pill">
             <div className="text-xs text-slate-500">
               {currentUser ? (
                 <span>
