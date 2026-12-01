@@ -176,9 +176,56 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
   const [previewMode, setPreviewMode] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [suggestingForId, setSuggestingForId] = useState<string | null>(null);
   const [savedQuizId, setSavedQuizId] = useState<string | null>(null);
   const [savedTitle, setSavedTitle] = useState("");
   const [savedAsDraft, setSavedAsDraft] = useState(false);
+
+  const handleSuggestOptions = async (qIndex: number) => {
+    const q = questions[qIndex];
+    if (!q || q.prompt.trim().length < 6) {
+      setErrorMsg(
+        `Write Question ${qIndex + 1} first so we can suggest matching answer choices.`
+      );
+      return;
+    }
+    setErrorMsg(null);
+    setSuggestingForId(q.id);
+    try {
+      const res = await fetch("/api/ai/suggest-options", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: q.prompt.trim(),
+          subject,
+          difficulty,
+        }),
+      });
+      const json = (await res.json()) as {
+        options?: string[];
+        correctIndex?: number;
+        explanation?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.options) {
+        setErrorMsg(
+          json.error ?? "Could not suggest options right now. Feel free to fill them in manually!"
+        );
+        return;
+      }
+      updateQuestion(qIndex, {
+        options: json.options,
+        correctIndex: json.correctIndex ?? 0,
+        explanation: q.explanation.trim()
+          ? q.explanation
+          : json.explanation ?? "",
+      });
+    } catch {
+      setErrorMsg("Unable to generate option ideas right now.");
+    } finally {
+      setSuggestingForId(null);
+    }
+  };
 
   const updateQuestion = (index: number, patch: Partial<DraftQuestion>) => {
     setQuestions((prev) =>
@@ -631,7 +678,30 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
                   className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#2B59FF] focus:ring-3 focus:ring-[#2B59FF]/12"
                 />
 
-                <div className="mt-4 space-y-2.5">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-500">
+                    Answer choices
+                  </span>
+                  <button
+                    type="button"
+                    disabled={suggestingForId === question.id}
+                    onClick={() => handleSuggestOptions(qIndex)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/70 px-3 py-1 text-[11px] font-semibold text-[#2B59FF] transition-all hover:bg-blue-100/75 disabled:opacity-60 cursor-pointer"
+                  >
+                    {suggestingForId === question.id ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3 w-3" />
+                    )}
+                    <span>
+                      {suggestingForId === question.id
+                        ? "Suggesting..."
+                        : "Suggest options"}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="mt-2.5 space-y-2.5">
                   {question.options.map((optValue, optIndex) => {
                     const isCorrect = question.correctIndex === optIndex;
                     return (
@@ -738,7 +808,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
             </button>
           </section>
 
-          <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4 qc-glass-pill">
+          <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4 qc-glass-pill md:bottom-4">
             <div className="text-xs text-slate-500">
               {currentUser ? (
                 <span>

@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -24,6 +25,74 @@ import { Quiz, QuizAttempt, UserProfile } from "@/lib/types";
 
 const AVATAR_BUCKET =
   process.env.NEXT_PUBLIC_SUPABASE_AVATAR_BUCKET || "avatars";
+
+export const DEMO_EMAIL = "johndoe@example.com";
+export const DEMO_PASSWORD = "12345678";
+
+function interestsStorageKey(userId: string) {
+  return `quizcraft_interests_${userId}`;
+}
+
+function interestsDismissedKey(userId: string) {
+  return `quizcraft_interests_dismissed_${userId}`;
+}
+
+function readLocalInterests(userId: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(interestsStorageKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as string[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalInterests(userId: string, topics: string[]) {
+  try {
+    window.localStorage.setItem(
+      interestsStorageKey(userId),
+      JSON.stringify(topics)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function computeStudyStreak(attempts: QuizAttempt[]): {
+  streakDays: number;
+  completedTodayCount: number;
+} {
+  if (attempts.length === 0) {
+    return { streakDays: 0, completedTodayCount: 0 };
+  }
+
+  const dayStrings = new Set<string>();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  let completedTodayCount = 0;
+
+  for (const att of attempts) {
+    const day = (att.completedAt || att.startedAt).slice(0, 10);
+    dayStrings.add(day);
+    if (day === todayStr) completedTodayCount += 1;
+  }
+
+  let streakDays = 0;
+  const cursor = new Date();
+  // If not completed today yet, allow streak anchored on yesterday so user doesn't lose streak mid-day
+  if (!dayStrings.has(todayStr)) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  while (true) {
+    const key = cursor.toISOString().slice(0, 10);
+    if (!dayStrings.has(key)) break;
+    streakDays += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return { streakDays, completedTodayCount };
+}
 
 interface SignUpInput {
   name: string;
@@ -45,18 +114,27 @@ interface QuizCraftContextValue {
   currentUser: UserProfile | null;
   attempts: QuizAttempt[];
   savedQuizIds: string[];
+  studyStreak: { streakDays: number; completedTodayCount: number };
   isReady: boolean;
   dbNotice: string | null;
   authModalOpen: boolean;
   authModalReason: string | null;
+  interestsModalOpen: boolean;
   openAuthModal: (reason?: string) => void;
   closeAuthModal: () => void;
+  openInterestsModal: () => void;
+  closeInterestsModal: () => void;
+  saveUserInterests: (topics: string[]) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<AuthResult>;
   signUpWithPassword: (input: SignUpInput) => Promise<AuthResult>;
+  signInWithDemoAccount: () => Promise<AuthResult>;
   signOut: () => Promise<void>;
   updateProfile: (
     updates: Partial<
-      Pick<UserProfile, "name" | "role" | "bio" | "avatarColor" | "avatarUrl">
+      Pick<
+        UserProfile,
+        "name" | "role" | "bio" | "avatarColor" | "avatarUrl" | "interests"
+      >
     >
   ) => Promise<{ ok: boolean; message?: string }>;
   uploadAvatar: (
@@ -86,16 +164,19 @@ async function ensureProfileForAuthUser(authUser: User): Promise<UserProfile> {
     bio?: string | null;
     avatar_color?: string | null;
     avatar_url?: string | null;
+    interests?: string[] | null;
     created_at?: string | null;
   } | null = null;
 
   const { data: existing, error } = await supabase
     .from("profiles")
-    .select("id, name, email, role, bio, avatar_color, avatar_url, created_at")
+    .select(
+      "id, name, email, role, bio, avatar_color, avatar_url, interests, created_at"
+    )
     .eq("id", authUser.id)
     .maybeSingle();
 
-  if (error && error.message.includes("avatar_url")) {
+  if (error) {
     const retry = await supabase
       .from("profiles")
       .select("id, name, email, role, bio, avatar_color, created_at")
@@ -106,7 +187,14 @@ async function ensureProfileForAuthUser(authUser: User): Promise<UserProfile> {
     profileData = existing;
   }
 
+  const localInterests = readLocalInterests(authUser.id);
+
   if (profileData) {
+    const mergedInterests =
+      Array.isArray(profileData.interests) && profileData.interests.length > 0
+        ? profileData.interests
+        : localInterests;
+
     return {
       id: profileData.id,
       name: profileData.name,
@@ -115,6 +203,7 @@ async function ensureProfileForAuthUser(authUser: User): Promise<UserProfile> {
       bio: profileData.bio ?? "",
       avatarColor: profileData.avatar_color ?? "bg-blue-600",
       avatarUrl: profileData.avatar_url ?? null,
+      interests: mergedInterests,
       joinedAt: (profileData.created_at ?? new Date().toISOString()).slice(
         0,
         10
@@ -150,6 +239,7 @@ async function ensureProfileForAuthUser(authUser: User): Promise<UserProfile> {
     bio: inserted?.bio ?? "",
     avatarColor: inserted?.avatar_color ?? "bg-blue-600",
     avatarUrl: null,
+    interests: localInterests,
     joinedAt: (inserted?.created_at ?? new Date().toISOString()).slice(0, 10),
   };
 }
@@ -164,6 +254,7 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalReason, setAuthModalReason] = useState<string | null>(null);
+  const [interestsModalOpen, setInterestsModalOpen] = useState(false);
 
   const refreshQuizzes = useCallback(async () => {
     const res = await fetchQuizzesFromSupabase();
@@ -193,6 +284,20 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
     [currentUser?.id]
   );
 
+  const maybePromptInterests = useCallback((profile: UserProfile) => {
+    if ((profile.interests ?? []).length > 0) return;
+    try {
+      const dismissed = window.localStorage.getItem(
+        interestsDismissedKey(profile.id)
+      );
+      if (!dismissed) {
+        setInterestsModalOpen(true);
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
 
@@ -215,6 +320,7 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
         const profile = await ensureProfileForAuthUser(authUser);
         if (!active) return;
         setCurrentUser(profile);
+        maybePromptInterests(profile);
         const [userAttempts, savedIds] = await Promise.all([
           fetchUserAttemptsFromSupabase(profile.id),
           fetchSavedQuizIdsFromSupabase(profile.id),
@@ -238,6 +344,7 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
         const profile = await ensureProfileForAuthUser(authUser);
         if (!active) return;
         setCurrentUser(profile);
+        maybePromptInterests(profile);
         const [userAttempts, savedIds] = await Promise.all([
           fetchUserAttemptsFromSupabase(profile.id),
           fetchSavedQuizIdsFromSupabase(profile.id),
@@ -250,6 +357,7 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(null);
         setAttempts([]);
         setSavedQuizIds([]);
+        setInterestsModalOpen(false);
         await refreshQuizzes();
       }
     });
@@ -258,7 +366,7 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
       active = false;
       subscription.unsubscribe();
     };
-  }, [refreshQuizzes]);
+  }, [refreshQuizzes, maybePromptInterests]);
 
   const openAuthModal = useCallback((reason?: string) => {
     setAuthModalReason(reason ?? null);
@@ -269,6 +377,47 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
     setAuthModalOpen(false);
     setAuthModalReason(null);
   }, []);
+
+  const openInterestsModal = useCallback(() => {
+    setInterestsModalOpen(true);
+  }, []);
+
+  const closeInterestsModal = useCallback(() => {
+    if (currentUser) {
+      try {
+        window.localStorage.setItem(
+          interestsDismissedKey(currentUser.id),
+          "1"
+        );
+      } catch {
+        // Ignore
+      }
+    }
+    setInterestsModalOpen(false);
+  }, [currentUser]);
+
+  const saveUserInterests = useCallback(
+    async (topics: string[]) => {
+      if (!currentUser) return;
+      writeLocalInterests(currentUser.id, topics);
+      try {
+        window.localStorage.setItem(
+          interestsDismissedKey(currentUser.id),
+          "1"
+        );
+      } catch {
+        // Ignore
+      }
+      setCurrentUser((prev) => (prev ? { ...prev, interests: topics } : null));
+
+      // Also persist to Supabase profiles.interests if column exists
+      await supabase
+        .from("profiles")
+        .update({ interests: topics })
+        .eq("id", currentUser.id);
+    },
+    [currentUser]
+  );
 
   const signInWithPassword = useCallback(
     async (email: string, password: string): Promise<AuthResult> => {
@@ -335,24 +484,41 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const signInWithDemoAccount = useCallback(async (): Promise<AuthResult> => {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: DEMO_EMAIL,
+      password: DEMO_PASSWORD,
+    });
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+    setAuthModalOpen(false);
+    setAuthModalReason(null);
+    return { ok: true };
+  }, []);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     setCurrentUser(null);
     setAttempts([]);
     setSavedQuizIds([]);
+    setInterestsModalOpen(false);
   }, []);
 
   const updateProfile = useCallback(
     async (
       updates: Partial<
-        Pick<UserProfile, "name" | "role" | "bio" | "avatarColor" | "avatarUrl">
+        Pick<
+          UserProfile,
+          "name" | "role" | "bio" | "avatarColor" | "avatarUrl" | "interests"
+        >
       >
     ): Promise<{ ok: boolean; message?: string }> => {
       if (!currentUser) {
         return { ok: false, message: "Please sign in first." };
       }
 
-      const payload: Record<string, string | null> = {
+      const payload: Record<string, string | string[] | null> = {
         name: updates.name ?? currentUser.name,
         role: updates.role ?? currentUser.role,
         bio: updates.bio ?? currentUser.bio,
@@ -360,6 +526,10 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
       };
       if (updates.avatarUrl !== undefined) {
         payload.avatar_url = updates.avatarUrl;
+      }
+      if (updates.interests !== undefined) {
+        payload.interests = updates.interests;
+        writeLocalInterests(currentUser.id, updates.interests);
       }
 
       const { error } = await supabase
@@ -485,6 +655,11 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
     [currentUser, savedQuizIds, openAuthModal]
   );
 
+  const studyStreak = useMemo(
+    () => computeStudyStreak(attempts),
+    [attempts]
+  );
+
   return (
     <QuizCraftContext.Provider
       value={{
@@ -492,14 +667,20 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
         currentUser,
         attempts,
         savedQuizIds,
+        studyStreak,
         isReady,
         dbNotice,
         authModalOpen,
         authModalReason,
+        interestsModalOpen,
         openAuthModal,
         closeAuthModal,
+        openInterestsModal,
+        closeInterestsModal,
+        saveUserInterests,
         signInWithPassword,
         signUpWithPassword,
+        signInWithDemoAccount,
         signOut,
         updateProfile,
         uploadAvatar,

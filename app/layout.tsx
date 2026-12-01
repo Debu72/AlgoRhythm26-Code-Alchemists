@@ -6,6 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AuthModal } from "@/components/AuthModal";
 import { BrandMark } from "@/components/BrandMark";
+import { InterestsModal } from "@/components/InterestsModal";
 import { PointerGlow } from "@/components/PointerGlow";
 
 export const metadata: Metadata = {
@@ -37,9 +38,10 @@ export default function RootLayout({
           <Suspense fallback={<NavbarFallback />}>
             <Navbar />
           </Suspense>
-          <main className="relative z-10 flex-1">{children}</main>
+          <main className="relative z-10 flex-1 pb-24 md:pb-0">{children}</main>
           <Footer />
           <AuthModal />
+          <InterestsModal />
         </QuizCraftProvider>
       </body>
     </html>

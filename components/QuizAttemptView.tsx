@@ -919,7 +919,7 @@ function QuizAttemptSession({
               </div>
             ))}
 
-            <div className="sticky bottom-4 z-20 flex items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white/90 px-5 py-4 shadow-[0_14px_36px_-12px_rgba(23,32,51,0.18)] backdrop-blur-md">
+            <div className="sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-3xl px-5 py-4 qc-glass-pill md:bottom-4">
               <span className="text-xs font-semibold text-slate-600">
                 {answeredCount} of {quiz.questions.length} answered
               </span>

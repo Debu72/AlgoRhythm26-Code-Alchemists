@@ -35,12 +35,14 @@ export default function AccountPage() {
     quizzes,
     attempts,
     savedQuizIds,
+    studyStreak,
     isReady,
     signOut,
     updateProfile,
     uploadAvatar,
     deleteQuiz,
     toggleQuizStatus,
+    openInterestsModal,
   } = useQuizCraft();
 
   const [activeTab, setActiveTab] = useState<
@@ -207,12 +209,17 @@ export default function AccountPage() {
 
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                  <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
                     {currentUser.name}
                   </h1>
                   <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-xs font-semibold text-[#2B59FF]">
                     {currentUser.role}
                   </span>
+                  {studyStreak.streakDays > 0 && (
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                      {studyStreak.streakDays}-day streak
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-xs font-medium text-slate-500">
                   {currentUser.email} • Joined {currentUser.joinedAt}
@@ -220,6 +227,25 @@ export default function AccountPage() {
                 <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">
                   {currentUser.bio || "Exploring community quizzes and sharing study sets."}
                 </p>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {(currentUser.interests ?? []).map((topic) => (
+                    <span
+                      key={topic}
+                      className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
+                    >
+                      {topic}
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={openInterestsModal}
+                    className="rounded-full border border-blue-200/80 bg-blue-50/70 px-2.5 py-0.5 text-[11px] font-semibold text-[#2B59FF] hover:bg-blue-100/70 cursor-pointer"
+                  >
+                    {(currentUser.interests ?? []).length > 0
+                      ? "Edit Topics"
+                      : "+ Pick Topic Interests"}
+                  </button>
+                </div>
               </div>
             </div>
 

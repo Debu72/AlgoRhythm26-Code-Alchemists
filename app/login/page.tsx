@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  KeyRound,
   Lightbulb,
   Loader2,
   Lock,
@@ -15,13 +16,21 @@ import {
   Trophy,
   User,
 } from "lucide-react";
-import { useQuizCraft } from "@/context/QuizCraftContext";
+import {
+  DEMO_EMAIL,
+  DEMO_PASSWORD,
+  useQuizCraft,
+} from "@/context/QuizCraftContext";
 import { AVATAR_COLORS } from "@/lib/subjects";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { currentUser, signInWithPassword, signUpWithPassword } =
-    useQuizCraft();
+  const {
+    currentUser,
+    signInWithPassword,
+    signUpWithPassword,
+    signInWithDemoAccount,
+  } = useQuizCraft();
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
@@ -52,6 +61,27 @@ export default function LoginPage() {
       return;
     }
     router.push("/account");
+  };
+
+  const handleDemoSignIn = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    setInfoMsg(null);
+    const res = await signInWithDemoAccount();
+    setBusy(false);
+    if (!res.ok) {
+      setErrorMsg(res.message ?? "Could not sign in with demo account.");
+      return;
+    }
+    router.push("/account");
+  };
+
+  const handleFillDemo = () => {
+    setMode("signin");
+    setEmail(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
+    setErrorMsg(null);
+    setInfoMsg(null);
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -310,6 +340,38 @@ export default function LoginPage() {
                   </>
                 )}
               </button>
+
+              {/* Sleek glass demo account strip */}
+              <div className="mt-4 rounded-2xl p-4 qc-glass-pill">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                    <KeyRound className="h-3.5 w-3.5 text-[#2B59FF]" />
+                    <span>Quick Demo Account</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleFillDemo}
+                      className="rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-300 cursor-pointer"
+                    >
+                      Fill
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleDemoSignIn}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#2B59FF] px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-[#2147D6] cursor-pointer"
+                    >
+                      <span>Sign In as John Doe</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  {DEMO_EMAIL} • Password: {DEMO_PASSWORD}
+                </p>
+              </div>
             </form>
           ) : (
             <form onSubmit={handleSignUp} className="space-y-3.5">

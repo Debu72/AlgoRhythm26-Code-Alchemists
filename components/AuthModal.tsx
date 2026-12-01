@@ -2,8 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { X, Sparkles, Check, ArrowRight, Loader2 } from "lucide-react";
-import { useQuizCraft } from "@/context/QuizCraftContext";
+import { X, Sparkles, Check, ArrowRight, KeyRound, Loader2 } from "lucide-react";
+import {
+  DEMO_EMAIL,
+  DEMO_PASSWORD,
+  useQuizCraft,
+} from "@/context/QuizCraftContext";
 import { AVATAR_COLORS } from "@/lib/subjects";
 
 export function AuthModal() {
@@ -13,6 +17,7 @@ export function AuthModal() {
     closeAuthModal,
     signInWithPassword,
     signUpWithPassword,
+    signInWithDemoAccount,
   } = useQuizCraft();
 
   const [tab, setTab] = useState<"signin" | "register">("signin");
@@ -85,6 +90,17 @@ export function AuthModal() {
     }
     setEmail("");
     setPassword("");
+  };
+
+  const handleDemoLogin = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    setInfoMsg(null);
+    const res = await signInWithDemoAccount();
+    setBusy(false);
+    if (!res.ok) {
+      setErrorMsg(res.message ?? "Could not sign in with demo account.");
+    }
   };
 
   return (
@@ -210,6 +226,26 @@ export function AuthModal() {
                 </>
               )}
             </button>
+
+            <div className="rounded-2xl p-3.5 qc-glass-pill">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <KeyRound className="h-3.5 w-3.5 text-[#2B59FF]" />
+                  <span>Demo Account</span>
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleDemoLogin}
+                  className="rounded-full bg-[#2B59FF] px-3 py-1 text-xs font-semibold text-white hover:bg-[#2147D6] cursor-pointer"
+                >
+                  Use Demo Account
+                </button>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">
+                {DEMO_EMAIL} • {DEMO_PASSWORD}
+              </p>
+            </div>
           </form>
         ) : (
           <form onSubmit={handleRegister} className="space-y-3">

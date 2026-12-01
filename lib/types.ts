@@ -109,5 +109,6 @@ export interface UserProfile {
   bio: string;
   avatarColor: string;
   avatarUrl?: string | null;
+  interests?: string[];
   joinedAt: string;
 }
