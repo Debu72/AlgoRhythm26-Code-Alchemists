@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -12,6 +12,8 @@ import {
   Copy,
   Eye,
   Lightbulb,
+  Loader2,
+  Lock,
   PenLine,
   Plus,
   Send,
@@ -19,12 +21,24 @@ import {
   Trash2,
 } from "lucide-react";
 import { useQuizCraft } from "@/context/QuizCraftContext";
+import {
+  fetchQuizForCreatorEdit,
+  QuizSaveQuestionInput,
+} from "@/lib/quiz-service";
 import { SUBJECT_LIST, SUBJECT_STYLES } from "@/lib/subjects";
-import { DifficultyLevel, Quiz, QuizQuestion, SubjectCategory } from "@/lib/types";
+import { DifficultyLevel, Quiz, SubjectCategory } from "@/lib/types";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 
-function makeEmptyQuestion(seed = 1): QuizQuestion {
+interface DraftQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+function makeEmptyQuestion(seed = 1): DraftQuestion {
   return {
     id: `q-new-${Date.now()}-${seed}-${Math.random().toString(36).slice(2, 6)}`,
     prompt: "",
@@ -37,19 +51,87 @@ function makeEmptyQuestion(seed = 1): QuizQuestion {
 export function CreateQuizStudio() {
   const searchParams = useSearchParams();
   const editQuizId = searchParams.get("edit");
-  const { quizzes, isReady } = useQuizCraft();
+  const { currentUser, isReady } = useQuizCraft();
 
-  const existingQuiz = editQuizId
-    ? quizzes.find((q) => q.id === editQuizId)
-    : undefined;
+  const [loadedEditQuiz, setLoadedEditQuiz] = useState<Quiz | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(Boolean(editQuizId));
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  if (editQuizId && !isReady && !existingQuiz) {
+  useEffect(() => {
+    let active = true;
+    if (!editQuizId) {
+      return;
+    }
+
+    fetchQuizForCreatorEdit(editQuizId).then((res) => {
+      if (!active) return;
+      if (res.error || !res.quiz) {
+        setLoadError(res.error ?? "Could not load quiz for editing.");
+      } else {
+        setLoadedEditQuiz(res.quiz);
+      }
+      setLoadingEdit(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [editQuizId]);
+
+  if (editQuizId && (loadingEdit || !isReady)) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-12">
         <div className="rounded-3xl p-8 text-center qc-card">
-          <p className="text-sm font-medium text-slate-500">
-            Loading your quiz...
+          <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#2B59FF]" />
+          <p className="mt-2 text-sm font-medium text-slate-500">
+            Loading quiz editor...
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (editQuizId && loadError) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+        <div className="rounded-3xl p-8 qc-card">
+          <p className="text-base font-bold text-slate-900">
+            Unable to open quiz for editing
+          </p>
+          <p className="mt-1 text-sm text-slate-500">{loadError}</p>
+          <Link
+            href="/account"
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Back to Dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (
+    editQuizId &&
+    loadedEditQuiz &&
+    currentUser &&
+    loadedEditQuiz.creator.id !== currentUser.id
+  ) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+        <div className="rounded-3xl p-8 qc-card">
+          <Lock className="mx-auto h-9 w-9 text-amber-500" />
+          <h1 className="mt-3 text-lg font-bold text-slate-900">
+            Only the quiz creator can edit this quiz
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            You can browse and attempt this quiz, or create your own from scratch.
+          </p>
+          <Link
+            href="/"
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Explore Quizzes
+          </Link>
         </div>
       </div>
     );
@@ -57,8 +139,8 @@ export function CreateQuizStudio() {
 
   return (
     <StudioForm
-      key={existingQuiz ? `edit-${existingQuiz.id}` : "create-new"}
-      existingQuiz={existingQuiz}
+      key={loadedEditQuiz ? `edit-${loadedEditQuiz.id}` : "create-new"}
+      existingQuiz={editQuizId ? loadedEditQuiz ?? undefined : undefined}
     />
   );
 }
@@ -79,21 +161,26 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
   const [estimatedMinutes, setEstimatedMinutes] = useState(
     existingQuiz?.estimatedMinutes ?? 4
   );
-  const [questions, setQuestions] = useState<QuizQuestion[]>(() =>
+  const [questions, setQuestions] = useState<DraftQuestion[]>(() =>
     existingQuiz
       ? existingQuiz.questions.map((q) => ({
-          ...q,
-          options: [...q.options],
+          id: q.id,
+          prompt: q.prompt,
+          options: q.options.map((o) => o.optionText),
+          correctIndex: q.correctIndex ?? 0,
+          explanation: q.explanation ?? "",
         }))
       : [makeEmptyQuestion(1), makeEmptyQuestion(2)]
   );
 
   const [previewMode, setPreviewMode] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [publishedQuiz, setPublishedQuiz] = useState<Quiz | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedQuizId, setSavedQuizId] = useState<string | null>(null);
+  const [savedTitle, setSavedTitle] = useState("");
   const [savedAsDraft, setSavedAsDraft] = useState(false);
 
-  const updateQuestion = (index: number, patch: Partial<QuizQuestion>) => {
+  const updateQuestion = (index: number, patch: Partial<DraftQuestion>) => {
     setQuestions((prev) =>
       prev.map((q, i) => (i === index ? { ...q, ...patch } : q))
     );
@@ -145,7 +232,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
   const duplicateQuestion = (index: number) => {
     const source = questions[index];
     if (!source) return;
-    const copy: QuizQuestion = {
+    const copy: DraftQuestion = {
       ...source,
       id: `q-copy-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       options: [...source.options],
@@ -194,7 +281,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
     return null;
   };
 
-  const handleSaveOrPublish = (status: "published" | "draft") => {
+  const handleSaveOrPublish = async (status: "published" | "draft") => {
     if (!currentUser) {
       openAuthModal(
         "Sign in or create a quick account to publish your quiz under your name."
@@ -216,14 +303,16 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
     }
 
     setErrorMsg(null);
-    const cleanedQuestions: QuizQuestion[] = questions.map((q) => ({
-      ...q,
+    setSaving(true);
+
+    const cleanedQuestions: QuizSaveQuestionInput[] = questions.map((q) => ({
       prompt: q.prompt.trim() || "Untitled question",
       options: q.options.map((o) => o.trim() || "Choice"),
-      explanation: q.explanation?.trim() || undefined,
+      correctIndex: q.correctIndex,
+      explanation: q.explanation.trim() || undefined,
     }));
 
-    const result = saveQuiz(
+    const res = await saveQuiz(
       {
         title: title.trim(),
         description: description.trim() || "Community practice quiz.",
@@ -236,11 +325,18 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
       existingQuiz?.id
     );
 
-    if (result) {
-      setSavedAsDraft(status === "draft");
-      setPublishedQuiz(result);
+    setSaving(false);
+
+    if (res.error || !res.quizId) {
+      setErrorMsg(res.error ?? "Could not save your quiz. Please try again.");
       window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
     }
+
+    setSavedAsDraft(status === "draft");
+    setSavedTitle(title.trim());
+    setSavedQuizId(res.quizId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const resetStudio = () => {
@@ -250,14 +346,14 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
     setDifficulty("Starter");
     setEstimatedMinutes(4);
     setQuestions([makeEmptyQuestion(1), makeEmptyQuestion(2)]);
-    setPublishedQuiz(null);
+    setSavedQuizId(null);
+    setSavedTitle("");
     setSavedAsDraft(false);
     setErrorMsg(null);
     setPreviewMode(false);
   };
 
-  /* -------------------- SUCCESS CONFIRMATION -------------------- */
-  if (publishedQuiz) {
+  if (savedQuizId) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 qc-enter">
         <div className="relative overflow-hidden rounded-[28px] p-7 text-center sm:p-9 qc-card qc-glow-soft">
@@ -278,14 +374,14 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
               {savedAsDraft
-                ? `"${publishedQuiz.title}" is tucked safely in your Account. You can keep editing and publish whenever you're ready.`
-                : `"${publishedQuiz.title}" is now ready for learners to explore, attempt, and get instant explanations.`}
+                ? `"${savedTitle}" is tucked safely in your Dashboard. You can keep editing and publish whenever you're ready.`
+                : `"${savedTitle}" is now ready for learners to explore, attempt, and get instant explanations.`}
             </p>
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               {!savedAsDraft && (
                 <Link
-                  href={`/quiz/${publishedQuiz.id}`}
+                  href={`/quiz/${savedQuizId}`}
                   className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(43,89,255,0.55)] hover:bg-[#2147D6]"
                 >
                   <span>Open &amp; Try Quiz</span>
@@ -297,7 +393,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
                 href="/account"
                 className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                <span>View in My Account</span>
+                <span>View in Dashboard</span>
               </Link>
 
               <button
@@ -315,7 +411,6 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
     );
   }
 
-  /* -------------------- QUIZ STUDIO EDITOR -------------------- */
   const subjectStyle = SUBJECT_STYLES[subject];
 
   return (
@@ -622,7 +717,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
                   </label>
                   <input
                     type="text"
-                    value={question.explanation ?? ""}
+                    value={question.explanation}
                     onChange={(e) =>
                       updateQuestion(qIndex, { explanation: e.target.value })
                     }
@@ -658,17 +753,23 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => handleSaveOrPublish("draft")}
-                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
               >
                 Save as Draft
               </button>
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => handleSaveOrPublish("published")}
-                className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-8px_rgba(43,89,255,0.55)] transition-all hover:bg-[#2147D6] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-8px_rgba(43,89,255,0.55)] transition-all hover:bg-[#2147D6] disabled:opacity-60 cursor-pointer"
               >
-                <Send className="h-4 w-4" />
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
                 <span>{existingQuiz ? "Save Changes" : "Publish Quiz"}</span>
               </button>
             </div>
@@ -730,7 +831,7 @@ function StudioForm({ existingQuiz }: { existingQuiz?: Quiz }) {
                   </div>
                 ))}
               </div>
-              {q.explanation?.trim() && (
+              {q.explanation.trim() && (
                 <div className="mt-3 flex items-start gap-2 rounded-2xl bg-blue-50/70 p-3 text-xs text-slate-700">
                   <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                   <span>{q.explanation}</span>

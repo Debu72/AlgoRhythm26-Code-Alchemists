@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Award,
+  BarChart3,
   Bookmark,
   Check,
   Clock,
@@ -20,7 +21,6 @@ import {
   Sparkles,
   Trash2,
   UserPlus,
-  Users,
 } from "lucide-react";
 import { useQuizCraft } from "@/context/QuizCraftContext";
 import { AVATAR_COLORS, SUBJECT_STYLES } from "@/lib/subjects";
@@ -33,7 +33,7 @@ export default function AccountPage() {
     quizzes,
     attempts,
     savedQuizIds,
-    openAuthModal,
+    isReady,
     signOut,
     updateProfile,
     deleteQuiz,
@@ -96,17 +96,29 @@ export default function AccountPage() {
     setEditingProfile(true);
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editName.trim()) return;
-    updateProfile({
+    await updateProfile({
       name: editName.trim(),
-      role: editRole.trim() || "Curious Learner",
+      role: editRole.trim() || "Student",
       bio: editBio.trim(),
       avatarColor: editColor,
     });
     setEditingProfile(false);
   };
+
+  if (!isReady) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-14 text-center">
+        <div className="rounded-3xl p-8 qc-card">
+          <p className="text-sm font-medium text-slate-500">
+            Loading your dashboard...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (
@@ -121,21 +133,20 @@ export default function AccountPage() {
               <UserPlus className="h-7 w-7" />
             </div>
             <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">
-              Sign in to view your study notebook
+              Sign in to open your Dashboard
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
-              Keep all your quiz scores, review past answers, save quizzes for
-              later, and manage the quizzes you share with the community.
+              Keep all your quiz scores, review past answers, view participant
+              analytics on quizzes you create, and save quizzes for later.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => openAuthModal()}
-                className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-8px_rgba(43,89,255,0.55)] hover:bg-[#2147D6] cursor-pointer"
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-8px_rgba(43,89,255,0.55)] hover:bg-[#2147D6]"
               >
                 <LogIn className="h-4 w-4" />
                 <span>Sign In or Create Account</span>
-              </button>
+              </Link>
               <Link
                 href="/"
                 className="rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
@@ -180,7 +191,7 @@ export default function AccountPage() {
                   {currentUser.email} • Joined {currentUser.joinedAt}
                 </p>
                 <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">
-                  {currentUser.bio}
+                  {currentUser.bio || "Exploring community quizzes and sharing study sets."}
                 </p>
               </div>
             </div>
@@ -197,16 +208,7 @@ export default function AccountPage() {
 
               <button
                 type="button"
-                onClick={() => openAuthModal("Switch to another member or register a new profile.")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                <Users className="h-3.5 w-3.5" />
-                <span>Switch Account</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={signOut}
+                onClick={() => signOut()}
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -449,6 +451,14 @@ export default function AccountPage() {
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <Link
+                        href={`/analytics/${quiz.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/70 px-3.5 py-1.5 text-xs font-semibold text-[#2B59FF] hover:bg-blue-100/70"
+                      >
+                        <BarChart3 className="h-3.5 w-3.5" />
+                        <span>Analytics</span>
+                      </Link>
+
+                      <Link
                         href={`/create?edit=${quiz.id}`}
                         className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-200 hover:text-[#2B59FF]"
                       >
@@ -478,8 +488,8 @@ export default function AccountPage() {
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1">
                           <button
                             type="button"
-                            onClick={() => {
-                              deleteQuiz(quiz.id);
+                            onClick={async () => {
+                              await deleteQuiz(quiz.id);
                               setConfirmDeleteId(null);
                             }}
                             className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
