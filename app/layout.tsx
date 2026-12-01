@@ -6,6 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AuthModal } from "@/components/AuthModal";
 import { BrandMark } from "@/components/BrandMark";
+import { PointerGlow } from "@/components/PointerGlow";
 
 export const metadata: Metadata = {
   title: "QuizCraft — Community Quizzes & Instant Evaluation",
@@ -29,13 +30,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">
+    <html lang="en" className="dark h-full antialiased" suppressHydrationWarning>
+      <body className="relative min-h-full flex flex-col">
+        <PointerGlow />
         <QuizCraftProvider>
           <Suspense fallback={<NavbarFallback />}>
             <Navbar />
           </Suspense>
-          <main className="flex-1">{children}</main>
+          <main className="relative z-10 flex-1">{children}</main>
           <Footer />
           <AuthModal />
         </QuizCraftProvider>

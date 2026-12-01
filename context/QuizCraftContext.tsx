@@ -2,217 +2,232 @@
 
 import React, {
   createContext,
-  useContext,
   useCallback,
-  useSyncExternalStore,
+  useContext,
+  useEffect,
+  useState,
 } from "react";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
 import {
-  AttemptAnswer,
-  Quiz,
-  QuizAttempt,
-  QuizQuestion,
-  SubjectCategory,
-  DifficultyLevel,
-  UserProfile,
-} from "@/lib/types";
-import {
-  DEMO_USERS,
-  INITIAL_ATTEMPTS,
-  INITIAL_QUIZZES,
-} from "@/lib/seed-data";
+  deleteQuizFromSupabase,
+  fetchQuizzesFromSupabase,
+  fetchSavedQuizIdsFromSupabase,
+  fetchUserAttemptsFromSupabase,
+  QuizSaveInput,
+  saveQuizToSupabase,
+  toggleQuizStatusInSupabase,
+  toggleSavedQuizInSupabase,
+} from "@/lib/quiz-service";
 import { AVATAR_COLORS } from "@/lib/subjects";
+import { Quiz, QuizAttempt, UserProfile } from "@/lib/types";
 
-const STORAGE_KEYS = {
-  quizzes: "quizcraft_quizzes_v1",
-  users: "quizcraft_users_v1",
-  currentUserId: "quizcraft_current_user_v1",
-  attempts: "quizcraft_attempts_v1",
-  saved: "quizcraft_saved_v1",
-};
+export const DEMO_EMAIL = "johndoe@example.com";
+export const DEMO_SUPABASE_EMAIL = "johndoe.quizcraft@gmail.com";
+export const DEMO_PASSWORD = "12345678";
 
-export interface CreateQuizInput {
-  title: string;
-  description: string;
-  subject: SubjectCategory;
-  difficulty: DifficultyLevel;
-  estimatedMinutes: number;
-  status: "published" | "draft";
-  questions: QuizQuestion[];
-}
-
-interface RegisterInput {
+interface SignUpInput {
   name: string;
   email: string;
+  password: string;
   role: string;
   bio: string;
   avatarColor?: string;
 }
 
-interface PersistedState {
-  quizzes: Quiz[];
-  registeredUsers: UserProfile[];
-  currentUserId: string | null;
-  attempts: QuizAttempt[];
-  savedQuizIds: string[];
-  isReady: boolean;
-}
-
-const SERVER_SNAPSHOT: PersistedState = {
-  quizzes: INITIAL_QUIZZES,
-  registeredUsers: DEMO_USERS,
-  currentUserId: DEMO_USERS[0].id,
-  attempts: INITIAL_ATTEMPTS,
-  savedQuizIds: ["quiz-everyday-logic"],
-  isReady: false,
-};
-
-let clientState: PersistedState | null = null;
-const listeners = new Set<() => void>();
-
-function readInitialClientState(): PersistedState {
-  if (clientState) return clientState;
-
-  let quizzes = INITIAL_QUIZZES;
-  let registeredUsers = DEMO_USERS;
-  let currentUserId: string | null = DEMO_USERS[0].id;
-  let attempts = INITIAL_ATTEMPTS;
-  let savedQuizIds = ["quiz-everyday-logic"];
-
-  try {
-    const storedQuizzes = window.localStorage.getItem(STORAGE_KEYS.quizzes);
-    if (storedQuizzes) {
-      const parsed = JSON.parse(storedQuizzes) as Quiz[];
-      if (Array.isArray(parsed) && parsed.length > 0) quizzes = parsed;
-    }
-
-    const storedUsers = window.localStorage.getItem(STORAGE_KEYS.users);
-    if (storedUsers) {
-      const parsed = JSON.parse(storedUsers) as UserProfile[];
-      if (Array.isArray(parsed) && parsed.length > 0) registeredUsers = parsed;
-    }
-
-    const storedUserId = window.localStorage.getItem(STORAGE_KEYS.currentUserId);
-    if (storedUserId !== null) {
-      currentUserId = storedUserId === "signed_out" ? null : storedUserId;
-    }
-
-    const storedAttempts = window.localStorage.getItem(STORAGE_KEYS.attempts);
-    if (storedAttempts) {
-      const parsed = JSON.parse(storedAttempts) as QuizAttempt[];
-      if (Array.isArray(parsed)) attempts = parsed;
-    }
-
-    const storedSaved = window.localStorage.getItem(STORAGE_KEYS.saved);
-    if (storedSaved) {
-      const parsed = JSON.parse(storedSaved) as string[];
-      if (Array.isArray(parsed)) savedQuizIds = parsed;
-    }
-  } catch {
-    // Fall back gracefully to initial community collection
-  }
-
-  clientState = {
-    quizzes,
-    registeredUsers,
-    currentUserId,
-    attempts,
-    savedQuizIds,
-    isReady: true,
-  };
-  return clientState;
-}
-
-function updateClientStore(updater: (prev: PersistedState) => PersistedState) {
-  const prev = readInitialClientState();
-  const next = updater(prev);
-  clientState = next;
-  try {
-    window.localStorage.setItem(STORAGE_KEYS.quizzes, JSON.stringify(next.quizzes));
-    window.localStorage.setItem(
-      STORAGE_KEYS.users,
-      JSON.stringify(next.registeredUsers)
-    );
-    window.localStorage.setItem(
-      STORAGE_KEYS.currentUserId,
-      next.currentUserId ?? "signed_out"
-    );
-    window.localStorage.setItem(
-      STORAGE_KEYS.attempts,
-      JSON.stringify(next.attempts)
-    );
-    window.localStorage.setItem(
-      STORAGE_KEYS.saved,
-      JSON.stringify(next.savedQuizIds)
-    );
-  } catch {
-    // Ignore storage quota errors
-  }
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getClientSnapshot(): PersistedState {
-  return readInitialClientState();
-}
-
-function getServerSnapshot(): PersistedState {
-  return SERVER_SNAPSHOT;
+interface AuthResult {
+  ok: boolean;
+  message?: string;
+  needsEmailConfirmation?: boolean;
 }
 
 interface QuizCraftContextValue {
   quizzes: Quiz[];
   currentUser: UserProfile | null;
-  registeredUsers: UserProfile[];
   attempts: QuizAttempt[];
   savedQuizIds: string[];
   isReady: boolean;
+  dbNotice: string | null;
   authModalOpen: boolean;
   authModalReason: string | null;
   openAuthModal: (reason?: string) => void;
   closeAuthModal: () => void;
-  registerAccount: (input: RegisterInput) => UserProfile;
-  signInAccount: (email: string) => { ok: boolean; message?: string };
-  switchAccount: (userId: string) => void;
-  signOut: () => void;
+  signInWithPassword: (email: string, password: string) => Promise<AuthResult>;
+  signUpWithPassword: (input: SignUpInput) => Promise<AuthResult>;
+  signInWithDemoAccount: () => Promise<AuthResult>;
+  signOut: () => Promise<void>;
   updateProfile: (
     updates: Partial<Pick<UserProfile, "name" | "role" | "bio" | "avatarColor">>
-  ) => void;
-  saveQuiz: (input: CreateQuizInput, existingQuizId?: string) => Quiz | null;
-  deleteQuiz: (quizId: string) => void;
-  toggleQuizStatus: (quizId: string) => void;
-  submitQuizAttempt: (
-    quizId: string,
-    selectedIndices: (number | null)[],
-    timeSpentSeconds: number
-  ) => QuizAttempt | null;
-  toggleSaveQuiz: (quizId: string) => void;
+  ) => Promise<{ ok: boolean; message?: string }>;
+  refreshQuizzes: () => Promise<void>;
+  refreshUserData: (userId?: string) => Promise<void>;
+  saveQuiz: (
+    input: QuizSaveInput,
+    existingQuizId?: string
+  ) => Promise<{ quizId: string | null; error?: string }>;
+  deleteQuiz: (quizId: string) => Promise<{ error?: string }>;
+  toggleQuizStatus: (quizId: string) => Promise<{ error?: string }>;
+  toggleSaveQuiz: (quizId: string) => Promise<void>;
+  seedStarterQuizzes: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 const QuizCraftContext = createContext<QuizCraftContextValue | undefined>(
   undefined
 );
 
+async function ensureProfileForAuthUser(authUser: User): Promise<UserProfile> {
+  const { data: existing } = await supabase
+    .from("profiles")
+    .select("id, name, email, role, bio, avatar_color, created_at")
+    .eq("id", authUser.id)
+    .maybeSingle();
+
+  if (existing) {
+    return {
+      id: existing.id,
+      name: existing.name,
+      email: existing.email,
+      role: existing.role,
+      bio: existing.bio ?? "",
+      avatarColor: existing.avatar_color ?? "bg-blue-600",
+      joinedAt: (existing.created_at ?? new Date().toISOString()).slice(0, 10),
+    };
+  }
+
+  const fallbackName =
+    (authUser.user_metadata?.name as string | undefined) ||
+    authUser.email?.split("@")[0] ||
+    "Learner";
+  const fallbackRole =
+    (authUser.user_metadata?.role as string | undefined) || "Student";
+
+  const { data: inserted } = await supabase
+    .from("profiles")
+    .upsert({
+      id: authUser.id,
+      name: fallbackName,
+      email: authUser.email ?? "",
+      role: fallbackRole,
+      bio: "Exploring community quizzes and sharing study sets.",
+      avatar_color: "bg-blue-600",
+    })
+    .select("id, name, email, role, bio, avatar_color, created_at")
+    .single();
+
+  return {
+    id: inserted?.id ?? authUser.id,
+    name: inserted?.name ?? fallbackName,
+    email: inserted?.email ?? authUser.email ?? "",
+    role: inserted?.role ?? fallbackRole,
+    bio: inserted?.bio ?? "",
+    avatarColor: inserted?.avatar_color ?? "bg-blue-600",
+    joinedAt: (inserted?.created_at ?? new Date().toISOString()).slice(0, 10),
+  };
+}
+
 export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
-  const store = useSyncExternalStore(
-    subscribe,
-    getClientSnapshot,
-    getServerSnapshot
-  );
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
+  const [savedQuizIds, setSavedQuizIds] = useState<string[]>([]);
+  const [isReady, setIsReady] = useState(false);
+  const [dbNotice, setDbNotice] = useState<string | null>(null);
 
-  const [authModalOpen, setAuthModalOpen] = React.useState(false);
-  const [authModalReason, setAuthModalReason] = React.useState<string | null>(
-    null
-  );
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalReason, setAuthModalReason] = useState<string | null>(null);
 
-  const currentUser =
-    store.registeredUsers.find((user) => user.id === store.currentUserId) ??
-    null;
+  const refreshQuizzes = useCallback(async () => {
+    const res = await fetchQuizzesFromSupabase();
+    if (res.error) {
+      setDbNotice(res.error);
+    } else {
+      setDbNotice(null);
+      setQuizzes(res.quizzes);
+    }
+  }, []);
+
+  const refreshUserData = useCallback(async (userIdOverride?: string) => {
+    const targetId = userIdOverride ?? currentUser?.id;
+    if (!targetId) {
+      setAttempts([]);
+      setSavedQuizIds([]);
+      return;
+    }
+    const [userAttempts, savedIds] = await Promise.all([
+      fetchUserAttemptsFromSupabase(targetId),
+      fetchSavedQuizIdsFromSupabase(targetId),
+    ]);
+    setAttempts(userAttempts);
+    setSavedQuizIds(savedIds);
+  }, [currentUser?.id]);
+
+  // Initial load + auth listener
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrap() {
+      const [{ data: sessionData }, quizzesRes] = await Promise.all([
+        supabase.auth.getSession(),
+        fetchQuizzesFromSupabase(),
+      ]);
+
+      if (!active) return;
+
+      if (quizzesRes.error) {
+        setDbNotice(quizzesRes.error);
+      } else {
+        setQuizzes(quizzesRes.quizzes);
+      }
+
+      const authUser = sessionData.session?.user ?? null;
+      if (authUser) {
+        const profile = await ensureProfileForAuthUser(authUser);
+        if (!active) return;
+        setCurrentUser(profile);
+        const [userAttempts, savedIds] = await Promise.all([
+          fetchUserAttemptsFromSupabase(profile.id),
+          fetchSavedQuizIdsFromSupabase(profile.id),
+        ]);
+        if (!active) return;
+        setAttempts(userAttempts);
+        setSavedQuizIds(savedIds);
+      }
+
+      setIsReady(true);
+    }
+
+    bootstrap();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (!active) return;
+      const authUser = session?.user ?? null;
+      if (authUser) {
+        const profile = await ensureProfileForAuthUser(authUser);
+        if (!active) return;
+        setCurrentUser(profile);
+        const [userAttempts, savedIds] = await Promise.all([
+          fetchUserAttemptsFromSupabase(profile.id),
+          fetchSavedQuizIdsFromSupabase(profile.id),
+        ]);
+        if (!active) return;
+        setAttempts(userAttempts);
+        setSavedQuizIds(savedIds);
+        await refreshQuizzes();
+      } else {
+        setCurrentUser(null);
+        setAttempts([]);
+        setSavedQuizIds([]);
+        await refreshQuizzes();
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [refreshQuizzes]);
 
   const openAuthModal = useCallback((reason?: string) => {
     setAuthModalReason(reason ?? null);
@@ -224,263 +239,424 @@ export function QuizCraftProvider({ children }: { children: React.ReactNode }) {
     setAuthModalReason(null);
   }, []);
 
-  const registerAccount = useCallback((input: RegisterInput): UserProfile => {
-    const newUser: UserProfile = {
-      id: `user-${Date.now()}`,
-      name: input.name.trim(),
-      email: input.email.trim().toLowerCase(),
-      role: input.role.trim() || "Curious Learner",
-      bio:
-        input.bio.trim() ||
-        "Enjoying community quizzes and sharing study sets.",
-      avatarColor:
-        input.avatarColor ||
-        AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
-      joinedAt: new Date().toISOString().slice(0, 10),
-    };
+  const signInWithPassword = useCallback(
+    async (email: string, password: string): Promise<AuthResult> => {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
 
-    updateClientStore((prev) => ({
-      ...prev,
-      registeredUsers: [newUser, ...prev.registeredUsers],
-      currentUserId: newUser.id,
-    }));
-    setAuthModalOpen(false);
-    setAuthModalReason(null);
-    return newUser;
-  }, []);
-
-  const signInAccount = useCallback(
-    (email: string): { ok: boolean; message?: string } => {
-      const normalized = email.trim().toLowerCase();
-      const found = store.registeredUsers.find(
-        (u) => u.email.toLowerCase() === normalized
-      );
-      if (!found) {
-        return {
-          ok: false,
-          message:
-            "We couldn't find an account with that email yet. Try creating a new account right beside this tab!",
-        };
+      if (error) {
+        return { ok: false, message: error.message };
       }
-      updateClientStore((prev) => ({
-        ...prev,
-        currentUserId: found.id,
-      }));
+
       setAuthModalOpen(false);
       setAuthModalReason(null);
       return { ok: true };
     },
-    [store.registeredUsers]
+    []
   );
 
-  const switchAccount = useCallback((userId: string) => {
-    updateClientStore((prev) => ({
-      ...prev,
-      currentUserId: userId,
-    }));
-    setAuthModalOpen(false);
-    setAuthModalReason(null);
+  const signUpWithPassword = useCallback(
+    async (input: SignUpInput): Promise<AuthResult> => {
+      const chosenColor =
+        input.avatarColor ||
+        AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+
+      const { data, error } = await supabase.auth.signUp({
+        email: input.email.trim().toLowerCase(),
+        password: input.password,
+        options: {
+          data: {
+            name: input.name.trim(),
+            role: input.role.trim() || "Student",
+          },
+        },
+      });
+
+      if (error) {
+        return { ok: false, message: error.message };
+      }
+
+      if (data.user && data.session) {
+        await supabase
+          .from("profiles")
+          .upsert({
+            id: data.user.id,
+            name: input.name.trim(),
+            email: input.email.trim().toLowerCase(),
+            role: input.role.trim() || "Student",
+            bio:
+              input.bio.trim() ||
+              "Exploring community quizzes and sharing study sets.",
+            avatar_color: chosenColor,
+          });
+        setAuthModalOpen(false);
+        setAuthModalReason(null);
+        return { ok: true };
+      }
+
+      return {
+        ok: true,
+        needsEmailConfirmation: true,
+        message:
+          "Account created! Check your inbox for the confirmation link, then sign in.",
+      };
+    },
+    []
+  );
+
+  const signInWithDemoAccount = useCallback(async (): Promise<AuthResult> => {
+    // 1. Try signing in directly with johndoe@example.com (works if created via Supabase Dashboard)
+    const primaryTry = await supabase.auth.signInWithPassword({
+      email: DEMO_EMAIL,
+      password: DEMO_PASSWORD,
+    });
+
+    if (!primaryTry.error) {
+      setAuthModalOpen(false);
+      setAuthModalReason(null);
+      return { ok: true };
+    }
+
+    // 2. Fallback to valid-domain demo account (Supabase blocks @example.com on client signUp)
+    const fallbackSignIn = await supabase.auth.signInWithPassword({
+      email: DEMO_SUPABASE_EMAIL,
+      password: DEMO_PASSWORD,
+    });
+
+    if (!fallbackSignIn.error) {
+      setAuthModalOpen(false);
+      setAuthModalReason(null);
+      return { ok: true };
+    }
+
+    // 3. Auto-create the valid-domain demo account if it doesn't exist yet
+    const signUpRes = await supabase.auth.signUp({
+      email: DEMO_SUPABASE_EMAIL,
+      password: DEMO_PASSWORD,
+      options: {
+        data: {
+          name: "John Doe",
+          role: "Student",
+        },
+      },
+    });
+
+    if (signUpRes.error) {
+      const msg = signUpRes.error.message.toLowerCase();
+      if (msg.includes("rate limit")) {
+        return {
+          ok: false,
+          message:
+            "Supabase email rate limit reached. In Supabase Dashboard → Authentication → Users, click 'Add user' to create johndoe@example.com (password: 12345678) with Auto Confirm enabled, or disable 'Confirm email' under Authentication → Providers → Email.",
+        };
+      }
+      return { ok: false, message: signUpRes.error.message };
+    }
+
+    if (signUpRes.data.user && signUpRes.data.session) {
+      await supabase.from("profiles").upsert({
+        id: signUpRes.data.user.id,
+        name: "John Doe",
+        email: DEMO_EMAIL,
+        role: "Student",
+        bio: "Demo student exploring QuizCraft community quizzes.",
+        avatar_color: "bg-blue-600",
+      });
+      setAuthModalOpen(false);
+      setAuthModalReason(null);
+      return { ok: true };
+    }
+
+    return {
+      ok: false,
+      needsEmailConfirmation: true,
+      message:
+        "Email confirmation is enabled in your Supabase Auth settings. Turn OFF 'Confirm email' under Authentication → Providers → Email, or add johndoe@example.com directly in Authentication → Users.",
+    };
   }, []);
 
-  const signOut = useCallback(() => {
-    updateClientStore((prev) => ({
-      ...prev,
-      currentUserId: null,
-    }));
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
+    setCurrentUser(null);
+    setAttempts([]);
+    setSavedQuizIds([]);
   }, []);
 
   const updateProfile = useCallback(
-    (
+    async (
       updates: Partial<
         Pick<UserProfile, "name" | "role" | "bio" | "avatarColor">
       >
-    ) => {
-      if (!store.currentUserId) return;
-      const targetId = store.currentUserId;
-      updateClientStore((prev) => ({
-        ...prev,
-        registeredUsers: prev.registeredUsers.map((user) =>
-          user.id === targetId ? { ...user, ...updates } : user
-        ),
-        quizzes: prev.quizzes.map((quiz) =>
-          quiz.creator.id === targetId
-            ? {
-                ...quiz,
-                creator: {
-                  ...quiz.creator,
-                  name: updates.name ?? quiz.creator.name,
-                  role: updates.role ?? quiz.creator.role,
-                  avatarColor:
-                    updates.avatarColor ?? quiz.creator.avatarColor,
-                },
-              }
-            : quiz
-        ),
-      }));
+    ): Promise<{ ok: boolean; message?: string }> => {
+      if (!currentUser) {
+        return { ok: false, message: "Please sign in first." };
+      }
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          name: updates.name ?? currentUser.name,
+          role: updates.role ?? currentUser.role,
+          bio: updates.bio ?? currentUser.bio,
+          avatar_color: updates.avatarColor ?? currentUser.avatarColor,
+        })
+        .eq("id", currentUser.id);
+
+      if (error) {
+        return { ok: false, message: error.message };
+      }
+
+      setCurrentUser((prev) => (prev ? { ...prev, ...updates } : null));
+      await refreshQuizzes();
+      return { ok: true };
     },
-    [store.currentUserId]
+    [currentUser, refreshQuizzes]
   );
 
   const saveQuiz = useCallback(
-    (input: CreateQuizInput, existingQuizId?: string): Quiz | null => {
-      if (!currentUser) return null;
-
-      if (existingQuizId) {
-        let updatedQuiz: Quiz | null = null;
-        updateClientStore((prev) => ({
-          ...prev,
-          quizzes: prev.quizzes.map((q) => {
-            if (q.id !== existingQuizId) return q;
-            updatedQuiz = { ...q, ...input };
-            return updatedQuiz;
-          }),
-        }));
-        return updatedQuiz;
+    async (
+      input: QuizSaveInput,
+      existingQuizId?: string
+    ): Promise<{ quizId: string | null; error?: string }> => {
+      if (!currentUser) {
+        return { quizId: null, error: "Please sign in first." };
       }
 
-      const newQuiz: Quiz = {
-        id: `quiz-${Date.now()}`,
-        title: input.title.trim(),
-        description: input.description.trim(),
-        subject: input.subject,
-        difficulty: input.difficulty,
-        estimatedMinutes: input.estimatedMinutes,
-        status: input.status,
-        questions: input.questions,
-        creator: {
-          id: currentUser.id,
-          name: currentUser.name,
-          role: currentUser.role,
-          avatarColor: currentUser.avatarColor,
-        },
-        createdAt: new Date().toISOString().slice(0, 10),
-        attemptsCount: 0,
-        averageScore: 0,
-      };
-
-      updateClientStore((prev) => ({
-        ...prev,
-        quizzes: [newQuiz, ...prev.quizzes],
-      }));
-      return newQuiz;
+      const res = await saveQuizToSupabase(
+        input,
+        currentUser.id,
+        existingQuizId
+      );
+      if (res.quizId) {
+        await refreshQuizzes();
+      }
+      return res;
     },
-    [currentUser]
+    [currentUser, refreshQuizzes]
   );
 
-  const deleteQuiz = useCallback((quizId: string) => {
-    updateClientStore((prev) => ({
-      ...prev,
-      quizzes: prev.quizzes.filter((q) => q.id !== quizId),
-      savedQuizIds: prev.savedQuizIds.filter((id) => id !== quizId),
-    }));
-  }, []);
+  const deleteQuiz = useCallback(
+    async (quizId: string): Promise<{ error?: string }> => {
+      const { error } = await deleteQuizFromSupabase(quizId);
+      if (error) return { error: error.message };
+      await refreshQuizzes();
+      return {};
+    },
+    [refreshQuizzes]
+  );
 
-  const toggleQuizStatus = useCallback((quizId: string) => {
-    updateClientStore((prev) => ({
-      ...prev,
-      quizzes: prev.quizzes.map((q) =>
-        q.id === quizId
-          ? { ...q, status: q.status === "published" ? "draft" : "published" }
-          : q
-      ),
-    }));
-  }, []);
+  const toggleQuizStatus = useCallback(
+    async (quizId: string): Promise<{ error?: string }> => {
+      const found = quizzes.find((q) => q.id === quizId);
+      if (!found) return { error: "Quiz not found." };
+      const nextStatus = found.status === "published" ? "draft" : "published";
+      const { error } = await toggleQuizStatusInSupabase(quizId, nextStatus);
+      if (error) return { error: error.message };
+      await refreshQuizzes();
+      return {};
+    },
+    [quizzes, refreshQuizzes]
+  );
 
-  const submitQuizAttempt = useCallback(
-    (
-      quizId: string,
-      selectedIndices: (number | null)[],
-      timeSpentSeconds: number
-    ): QuizAttempt | null => {
-      const targetQuiz = store.quizzes.find((q) => q.id === quizId);
-      if (!targetQuiz) return null;
+  const toggleSaveQuiz = useCallback(
+    async (quizId: string) => {
+      if (!currentUser) {
+        openAuthModal("Sign in to bookmark quizzes to your study list.");
+        return;
+      }
 
-      const answers: AttemptAnswer[] = targetQuiz.questions.map(
-        (question, index) => {
-          const picked = selectedIndices[index] ?? null;
-          return {
-            questionId: question.id,
-            selectedIndex: picked,
-            isCorrect: picked !== null && picked === question.correctIndex,
-          };
-        }
+      const isCurrentlySaved = savedQuizIds.includes(quizId);
+      setSavedQuizIds((prev) =>
+        isCurrentlySaved
+          ? prev.filter((id) => id !== quizId)
+          : [...prev, quizId]
       );
 
-      const correctCount = answers.filter((a) => a.isCorrect).length;
-      const totalQuestions = targetQuiz.questions.length;
-      const scorePercent =
-        totalQuestions > 0
-          ? Math.round((correctCount / totalQuestions) * 100)
-          : 0;
-
-      const attempt: QuizAttempt = {
-        id: `attempt-${Date.now()}`,
-        quizId: targetQuiz.id,
-        quizTitle: targetQuiz.title,
-        subject: targetQuiz.subject,
-        userId: currentUser?.id ?? "guest",
-        scorePercent,
-        correctCount,
-        totalQuestions,
-        timeSpentSeconds: Math.max(1, timeSpentSeconds),
-        completedAt: new Date().toISOString(),
-        answers,
-      };
-
-      updateClientStore((prev) => ({
-        ...prev,
-        attempts: [attempt, ...prev.attempts],
-        quizzes: prev.quizzes.map((q) => {
-          if (q.id !== quizId) return q;
-          const nextAttempts = q.attemptsCount + 1;
-          const nextAvg = Math.round(
-            (q.averageScore * q.attemptsCount + scorePercent) / nextAttempts
-          );
-          return {
-            ...q,
-            attemptsCount: nextAttempts,
-            averageScore: nextAvg,
-          };
-        }),
-      }));
-
-      return attempt;
+      const { error } = await toggleSavedQuizInSupabase(
+        currentUser.id,
+        quizId,
+        !isCurrentlySaved
+      );
+      if (error) {
+        // Revert if save failed
+        setSavedQuizIds((prev) =>
+          isCurrentlySaved
+            ? [...prev, quizId]
+            : prev.filter((id) => id !== quizId)
+        );
+      }
     },
-    [store.quizzes, currentUser]
+    [currentUser, savedQuizIds, openAuthModal]
   );
 
-  const toggleSaveQuiz = useCallback((quizId: string) => {
-    updateClientStore((prev) => ({
-      ...prev,
-      savedQuizIds: prev.savedQuizIds.includes(quizId)
-        ? prev.savedQuizIds.filter((id) => id !== quizId)
-        : [...prev.savedQuizIds, quizId],
-    }));
-  }, []);
+  const seedStarterQuizzes = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    if (!currentUser) {
+      return { ok: false, error: "Please sign in first." };
+    }
+
+    const starters: QuizSaveInput[] = [
+      {
+        title: "Inside the Living Cell",
+        description:
+          "A friendly tour through cell parts, energy makers, and how plants and animals keep life running.",
+        subject: "Science",
+        difficulty: "Starter",
+        estimatedMinutes: 4,
+        status: "published",
+        questions: [
+          {
+            prompt:
+              "Which part of the cell turns food molecules into usable energy and is often called the cell's powerhouse?",
+            options: ["Nucleus", "Mitochondria", "Ribosome", "Golgi body"],
+            correctIndex: 1,
+            explanation:
+              "Mitochondria convert nutrients into usable cellular energy (ATP).",
+          },
+          {
+            prompt:
+              "What extra outer layer gives plant cells their firm, boxy shape compared to animal cells?",
+            options: [
+              "Cell wall",
+              "Cytoplasm",
+              "Nuclear membrane",
+              "Vacuole lining",
+            ],
+            correctIndex: 0,
+            explanation:
+              "Plant cells have a sturdy cell wall made of cellulose outside the cell membrane.",
+          },
+          {
+            prompt:
+              "Where inside a plant cell does photosynthesis capture sunlight to make sugar?",
+            options: ["Lysosome", "Chloroplast", "Centriole", "Ribosome"],
+            correctIndex: 1,
+            explanation:
+              "Chloroplasts contain chlorophyll, which absorbs light energy to build glucose.",
+          },
+        ],
+      },
+      {
+        title: "Everyday Geometry & Angles",
+        description:
+          "Sharpen your intuition on triangles, circles, and smart shortcuts without needing a calculator.",
+        subject: "Mathematics",
+        difficulty: "Starter",
+        estimatedMinutes: 5,
+        status: "published",
+        questions: [
+          {
+            prompt:
+              "If two angles inside a triangle measure 45° and 65°, what is the third angle?",
+            options: ["60°", "70°", "75°", "80°"],
+            correctIndex: 1,
+            explanation:
+              "Interior angles of a flat triangle add up to 180°. 180 − (45 + 65) = 70°.",
+          },
+          {
+            prompt:
+              "What do we call a straight line segment passing through the center of a circle from edge to edge?",
+            options: ["Radius", "Chord", "Diameter", "Tangent"],
+            correctIndex: 2,
+            explanation:
+              "The diameter passes through the center and equals twice the radius.",
+          },
+          {
+            prompt:
+              "How many degrees are in a full turn all the way around a point?",
+            options: ["180°", "270°", "360°", "400°"],
+            correctIndex: 2,
+            explanation: "A complete circle rotation equals 360°.",
+          },
+        ],
+      },
+      {
+        title: "Crossroads of the Silk Road",
+        description:
+          "Trade routes, inventions, and ideas that connected Asia, the Middle East, and Europe.",
+        subject: "History",
+        difficulty: "Intermediate",
+        estimatedMinutes: 4,
+        status: "published",
+        questions: [
+          {
+            prompt:
+              "Which valuable craft secret traveled west from China along the Silk Road and transformed bookmaking?",
+            options: [
+              "Papermaking",
+              "Bronze casting",
+              "Glassblowing",
+              "Olive pressing",
+            ],
+            correctIndex: 0,
+            explanation:
+              "Papermaking spread from China through Central Asia and made books far more accessible.",
+          },
+          {
+            prompt:
+              "Which Central Asian oasis city became famous for its turquoise-domed learning centers and bazaars?",
+            options: ["Samarkand", "Carthage", "Athens", "Kyoto"],
+            correctIndex: 0,
+            explanation:
+              "Samarkand sat at the crossroads of Silk Road trade between China, Persia, and India.",
+          },
+          {
+            prompt:
+              "Which domesticated animal was prized for carrying heavy loads across the Taklamakan Desert?",
+            options: [
+              "Bactrian two-humped camel",
+              "Mountain llama",
+              "Draft horse",
+              "Water buffalo",
+            ],
+            correctIndex: 0,
+            explanation:
+              "Bactrian camels withstand scorching heat and freezing desert winters.",
+          },
+        ],
+      },
+    ];
+
+    for (const item of starters) {
+      const res = await saveQuizToSupabase(item, currentUser.id);
+      if (res.error) {
+        return { ok: false, error: res.error };
+      }
+    }
+
+    await refreshQuizzes();
+    return { ok: true };
+  }, [currentUser, refreshQuizzes]);
 
   return (
     <QuizCraftContext.Provider
       value={{
-        quizzes: store.quizzes,
+        quizzes,
         currentUser,
-        registeredUsers: store.registeredUsers,
-        attempts: store.attempts,
-        savedQuizIds: store.savedQuizIds,
-        isReady: store.isReady,
+        attempts,
+        savedQuizIds,
+        isReady,
+        dbNotice,
         authModalOpen,
         authModalReason,
         openAuthModal,
         closeAuthModal,
-        registerAccount,
-        signInAccount,
-        switchAccount,
+        signInWithPassword,
+        signUpWithPassword,
+        signInWithDemoAccount,
         signOut,
         updateProfile,
+        refreshQuizzes,
+        refreshUserData,
         saveQuiz,
         deleteQuiz,
         toggleQuizStatus,
-        submitQuizAttempt,
         toggleSaveQuiz,
+        seedStarterQuizzes,
       }}
     >
       {children}

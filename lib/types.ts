@@ -10,11 +10,20 @@ export type SubjectCategory =
 
 export type DifficultyLevel = "Starter" | "Intermediate" | "Challenge";
 
+export interface QuizOption {
+  id: string;
+  position: number;
+  optionText: string;
+}
+
 export interface QuizQuestion {
   id: string;
+  position: number;
   prompt: string;
-  options: string[];
-  correctIndex: number;
+  options: QuizOption[];
+  // Only populated for the quiz creator when editing, or after submission via results
+  correctOptionId?: string;
+  correctIndex?: number;
   explanation?: string;
 }
 
@@ -41,10 +50,14 @@ export interface Quiz {
   featured?: boolean;
 }
 
-export interface AttemptAnswer {
+export interface AttemptResultItem {
   questionId: string;
-  selectedIndex: number | null;
+  questionPosition: number;
+  prompt: string;
+  selectedOptionId: string | null;
+  correctOptionId: string;
   isCorrect: boolean;
+  explanation?: string | null;
 }
 
 export interface QuizAttempt {
@@ -53,12 +66,37 @@ export interface QuizAttempt {
   quizTitle: string;
   subject: SubjectCategory;
   userId: string;
+  status: "in_progress" | "submitted";
   scorePercent: number;
   correctCount: number;
   totalQuestions: number;
   timeSpentSeconds: number;
+  startedAt: string;
   completedAt: string;
-  answers: AttemptAnswer[];
+  results?: AttemptResultItem[];
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  participantName: string;
+  avatarColor: string;
+  scorePercent: number;
+  correctCount: number;
+  totalQuestions: number;
+  timeSpentSeconds: number;
+  submittedAt: string;
+}
+
+export interface QuizAnalyticsRow {
+  attemptId: string;
+  participantId: string;
+  participantName: string;
+  participantEmail: string;
+  correctCount: number;
+  totalQuestions: number;
+  scorePercent: number;
+  timeSpentSeconds: number;
+  submittedAt: string;
 }
 
 export interface UserProfile {

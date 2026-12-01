@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, PenLine, UserCircle2, LogIn, Sparkles } from "lucide-react";
 import { BrandMark } from "./BrandMark";
+import { ThemeToggle } from "./ThemeToggle";
 import { useQuizCraft } from "@/context/QuizCraftContext";
 
 export function getInitials(name: string) {
@@ -17,12 +18,12 @@ export function getInitials(name: string) {
 
 export function Navbar() {
   const pathname = usePathname();
-  const { currentUser, openAuthModal } = useQuizCraft();
+  const { currentUser } = useQuizCraft();
 
   const navItems = [
     { href: "/", label: "Explore Quizzes", icon: Compass },
     { href: "/create", label: "Create Quiz", icon: PenLine },
-    { href: "/account", label: "My Account", icon: UserCircle2 },
+    { href: "/account", label: "Dashboard", icon: UserCircle2 },
   ];
 
   const isActive = (href: string) => {
@@ -67,6 +68,8 @@ export function Navbar() {
 
         {/* Right account / action area */}
         <div className="flex items-center gap-2.5">
+          <ThemeToggle />
+
           <Link
             href="/create"
             className="hidden items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/70 px-3.5 py-1.5 text-xs font-semibold text-[#2B59FF] transition-all hover:bg-blue-100/75 sm:inline-flex md:hidden"
@@ -90,14 +93,13 @@ export function Navbar() {
               </span>
             </Link>
           ) : (
-            <button
-              type="button"
-              onClick={() => openAuthModal()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgba(43,89,255,0.55)] transition-all hover:bg-[#2147D6] cursor-pointer"
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 rounded-full bg-[#2B59FF] px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgba(43,89,255,0.55)] transition-all hover:bg-[#2147D6]"
             >
               <LogIn className="h-4 w-4" />
               <span>Sign In</span>
-            </button>
+            </Link>
           )}
         </div>
       </div>
